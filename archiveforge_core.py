@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""ArchiveForge Pro 核心引擎 v1.0.0
+"""ArchiveForge Pro 核心引擎 v1.0.1
 跨平台壓縮／解壓核心。只用標準庫 + 知名開源套件（py7zr / pyzipper / zstandard / brotli / lz4）。
 安全底線：防路徑穿越、絕對路徑、連結出界、解壓炸彈上限、密碼不入日誌／設定。
 RAR 建立屬專有格式，明確不支援；RAR/ISO/CAB/WIM/DMG 等只經外部引擎（7z/bsdtar/unrar）開啟。
@@ -10,7 +10,7 @@ import bz2, fnmatch, gzip, hashlib, io, json, lzma, os, re, secrets, shutil, str
 import subprocess, tarfile, tempfile, time, zipfile
 from pathlib import Path, PurePosixPath
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 
 CREATE_FORMATS = ["zip", "7z", "tar", "tar.gz", "tar.bz2", "tar.xz", "tar.zst",
                   "gz", "bz2", "xz", "lzma", "zst", "br", "lz4"]

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""ArchiveForge Pro v1.0.0 — 圖形介面（普通／進階模式、三語）+ 指令版 CLI。
+"""ArchiveForge Pro v1.0.1 — 圖形介面（普通／進階模式、三語）+ 指令版 CLI。
 用法：python archiveforge.py            開啟圖形介面
       python archiveforge.py compress|extract|list|test|convert|split|join|checksum ...  CLI
 密碼只存工作階段，永不寫入設定檔或日誌。
@@ -215,22 +215,22 @@ def gui():
     style = ttk.Style()
     def apply_font():
         f = ("TkDefaultFont", font_size.get()); big = ("TkDefaultFont", font_size.get() + 4, "bold")
-        style.configure(".", font=f); style.configure("Big.TButton", font=big, padding=8)
-        style.configure("Card.TRadiobutton", font=f, padding=10)
+        style.configure(".", font=f); style.configure("Big.TButton", font=big, padding=(14, 7))
+        style.configure("Card.TRadiobutton", font=f, padding=(14, 10))
     files = []          # 已揀檔案（切換模式保留）
     jobs = []           # 批量佇列
     cancel_event = threading.Event()
     ui_q = queue.Queue()
 
     # 頂欄
-    top = ttk.Frame(root, padding=8); top.pack(fill="x")
+    top = ttk.Frame(root, padding=(16, 10)); top.pack(fill="x")
     ttk.Label(top, text=APP, font=("TkDefaultFont", 18, "bold")).pack(side="left")
     mode_btn = ttk.Button(top, command=lambda: set_mode("advanced" if mode.get() == "normal" else "normal"))
-    mode_btn.pack(side="right", padx=4)
+    mode_btn.pack(side="right", padx=6)
     lang_box = ttk.Combobox(top, values=["zh_Hant", "zh_Hans", "en"], textvariable=lang, width=9, state="readonly")
-    lang_box.pack(side="right", padx=4); lang_box.bind("<<ComboboxSelected>>", lambda e: refresh_texts())
+    lang_box.pack(side="right", padx=6); lang_box.bind("<<ComboboxSelected>>", lambda e: refresh_texts())
     ttk.Spinbox(top, from_=10, to=22, textvariable=font_size, width=4,
-                command=lambda: (apply_font(), persist())).pack(side="right", padx=4)
+                command=lambda: (apply_font(), persist())).pack(side="right", padx=6)
 
     preset = tk.StringVar(value="share")
     password_var = tk.StringVar()   # 只存工作階段
@@ -239,37 +239,41 @@ def gui():
     status = tk.StringVar(value=""); progress_var = tk.DoubleVar(value=0)
 
     # 普通模式
-    normal_frame = ttk.Frame(root, padding=12)
+    normal_frame = ttk.Frame(root, padding=(20, 14))
     step1_lbl = ttk.Label(normal_frame); step1_lbl.pack(anchor="w")
-    file_list = tk.Listbox(normal_frame, height=5); file_list.pack(fill="x", pady=4)
-    btn_row = ttk.Frame(normal_frame); btn_row.pack(fill="x")
-    b_add_files = ttk.Button(btn_row, style="Big.TButton", command=lambda: add_files()); b_add_files.pack(side="left", padx=4)
-    b_add_folder = ttk.Button(btn_row, style="Big.TButton", command=lambda: add_folder()); b_add_folder.pack(side="left", padx=4)
-    b_clear = ttk.Button(btn_row, command=lambda: clear_files()); b_clear.pack(side="left", padx=4)
-    step2_lbl = ttk.Label(normal_frame); step2_lbl.pack(anchor="w", pady=(10, 2))
+    list_row = ttk.Frame(normal_frame); list_row.pack(fill="x", pady=(6, 10))
+    file_list = tk.Listbox(list_row, height=4); file_list.pack(side="left", fill="x", expand=True)
+    list_scroll = ttk.Scrollbar(list_row, orient="vertical", command=file_list.yview)
+    list_scroll.pack(side="right", fill="y", padx=(6, 0))
+    file_list.config(yscrollcommand=list_scroll.set)
+    btn_row = ttk.Frame(normal_frame); btn_row.pack(fill="x", pady=(0, 2))
+    b_add_files = ttk.Button(btn_row, style="Big.TButton", command=lambda: add_files()); b_add_files.pack(side="left", padx=6)
+    b_add_folder = ttk.Button(btn_row, style="Big.TButton", command=lambda: add_folder()); b_add_folder.pack(side="left", padx=6)
+    b_clear = ttk.Button(btn_row, command=lambda: clear_files()); b_clear.pack(side="left", padx=6)
+    step2_lbl = ttk.Label(normal_frame); step2_lbl.pack(anchor="w", pady=(12, 4))
     cards = ttk.Frame(normal_frame); cards.pack(fill="x")
     card_btns = {}
     for i, key in enumerate(PRESETS):
         rb = ttk.Radiobutton(cards, value=key, variable=preset, style="Card.TRadiobutton",
                              command=lambda: sync_preset())
-        rb.grid(row=i // 3, column=i % 3, sticky="nsew", padx=4, pady=4)
+        rb.grid(row=i // 3, column=i % 3, sticky="nsew", padx=8, pady=8)
         card_btns[key] = rb
     for c in range(3): cards.columnconfigure(c, weight=1)
-    pw_row = ttk.Frame(normal_frame); pw_row.pack(fill="x", pady=6)
+    pw_row = ttk.Frame(normal_frame); pw_row.pack(fill="x", pady=8)
     pw_lbl = ttk.Label(pw_row); pw_lbl.pack(side="left")
-    ttk.Entry(pw_row, textvariable=password_var, show="•", width=28).pack(side="left", padx=4)
-    pw_hint = ttk.Label(pw_row, foreground="#666"); pw_hint.pack(side="left")
-    out_row = ttk.Frame(normal_frame); out_row.pack(fill="x", pady=4)
+    ttk.Entry(pw_row, textvariable=password_var, show="•", width=28).pack(side="left", padx=8)
+    pw_hint = ttk.Label(pw_row, foreground="#666"); pw_hint.pack(side="left", padx=(4, 0))
+    out_row = ttk.Frame(normal_frame); out_row.pack(fill="x", pady=6)
     out_lbl = ttk.Label(out_row); out_lbl.pack(side="left")
-    ttk.Entry(out_row, textvariable=output_var).pack(side="left", fill="x", expand=True, padx=4)
+    ttk.Entry(out_row, textvariable=output_var).pack(side="left", fill="x", expand=True, padx=8)
     b_browse = ttk.Button(out_row, command=lambda: browse_output()); b_browse.pack(side="left")
-    step3_lbl = ttk.Label(normal_frame); step3_lbl.pack(anchor="w", pady=(10, 2))
-    start_btn = ttk.Button(normal_frame, style="Big.TButton", command=lambda: start_job()); start_btn.pack(fill="x", pady=4)
-    q_row = ttk.Frame(normal_frame); q_row.pack(fill="x")
-    b_add_q = ttk.Button(q_row, command=lambda: add_to_queue()); b_add_q.pack(side="left", padx=4)
-    b_run_q = ttk.Button(q_row, command=lambda: run_queue()); b_run_q.pack(side="left", padx=4)
-    q_lbl = ttk.Label(q_row); q_lbl.pack(side="left", padx=8)
-    drag_lbl = ttk.Label(normal_frame, foreground="#888"); drag_lbl.pack(anchor="w", pady=4)
+    step3_lbl = ttk.Label(normal_frame); step3_lbl.pack(anchor="w", pady=(12, 4))
+    start_btn = ttk.Button(normal_frame, style="Big.TButton", command=lambda: start_job()); start_btn.pack(fill="x", pady=6)
+    q_row = ttk.Frame(normal_frame); q_row.pack(fill="x", pady=(2, 0))
+    b_add_q = ttk.Button(q_row, command=lambda: add_to_queue()); b_add_q.pack(side="left", padx=6)
+    b_run_q = ttk.Button(q_row, command=lambda: run_queue()); b_run_q.pack(side="left", padx=6)
+    q_lbl = ttk.Label(q_row); q_lbl.pack(side="left", padx=10)
+    drag_lbl = ttk.Label(normal_frame, foreground="#888"); drag_lbl.pack(anchor="w", pady=(6, 0))
     # 拖放（tkinterdnd2 可用先啟用）
     try:
         from tkinterdnd2 import DND_FILES, TkinterDnD
@@ -280,9 +284,9 @@ def gui():
         drag_ok = False
 
     # 進階模式
-    adv_frame = ttk.Frame(root, padding=8)
+    adv_frame = ttk.Frame(root, padding=(16, 10))
     nb = ttk.Notebook(adv_frame); nb.pack(fill="both", expand=True)
-    tab_set, tab_browse, tab_tools, tab_about = (ttk.Frame(nb, padding=10) for _ in range(4))
+    tab_set, tab_browse, tab_tools, tab_about = (ttk.Frame(nb, padding=(16, 12)) for _ in range(4))
     for tab in (tab_set, tab_browse, tab_tools, tab_about): nb.add(tab)
     fmt_var = tk.StringVar(value="zip"); method_var = tk.StringVar(value="deflate")
     level_var = tk.IntVar(value=6); split_var = tk.DoubleVar(value=0); dict_var = tk.DoubleVar(value=0)
@@ -291,9 +295,9 @@ def gui():
     overwrite_var = tk.StringVar(value="rename"); include_var = tk.StringVar(); exclude_var = tk.StringVar()
     adv_labels = {}
     def adv_row(parent, row, key, widget):
-        lbl = ttk.Label(parent); lbl.grid(row=row, column=0, sticky="w", pady=1)
-        adv_labels[key] = lbl; widget.grid(row=row, column=1, sticky="ew", pady=1)
-        parent.columnconfigure(1, weight=1); return widget
+        lbl = ttk.Label(parent); lbl.grid(row=row, column=0, sticky="w", padx=(0, 12), pady=4)
+        adv_labels[key] = lbl; widget.grid(row=row, column=1, sticky="ew", pady=4)
+        parent.columnconfigure(0, minsize=300); parent.columnconfigure(1, weight=1); return widget
     adv_row(tab_set, 0, "format", ttk.Combobox(tab_set, textvariable=fmt_var, values=core.CREATE_FORMATS, state="readonly"))
     adv_row(tab_set, 1, "method", ttk.Combobox(tab_set, textvariable=method_var,
             values=["deflate", "store", "bzip2", "lzma", "lzma2", "ppmd", "zstd", "brotli"], state="readonly"))
@@ -301,45 +305,54 @@ def gui():
     adv_row(tab_set, 3, "split", ttk.Entry(tab_set, textvariable=split_var))
     adv_row(tab_set, 4, "dict", ttk.Entry(tab_set, textvariable=dict_var))
     adv_row(tab_set, 5, "password", ttk.Entry(tab_set, textvariable=password_var, show="•"))
-    pw_tools = ttk.Frame(tab_set); pw_tools.grid(row=6, column=1, sticky="w")
+    pw_tools = ttk.Frame(tab_set); pw_tools.grid(row=6, column=1, sticky="w", pady=4)
     b_gen = ttk.Button(pw_tools, command=lambda: gen_password()); b_gen.pack(side="left")
-    strength_lbl = ttk.Label(pw_tools); strength_lbl.pack(side="left", padx=8)
+    strength_lbl = ttk.Label(pw_tools); strength_lbl.pack(side="left", padx=10)
     password_var.trace_add("write", lambda *a: update_strength())
-    chk_header = ttk.Checkbutton(tab_set, variable=header_var); chk_header.grid(row=7, column=1, sticky="w")
-    chk_hidden = ttk.Checkbutton(tab_set, variable=hidden_var); chk_hidden.grid(row=8, column=1, sticky="w")
-    chk_follow = ttk.Checkbutton(tab_set, variable=follow_var); chk_follow.grid(row=9, column=1, sticky="w")
-    adv_row(tab_set, 10, "path_mode", ttk.Combobox(tab_set, textvariable=path_var,
+    chk_row = ttk.Frame(tab_set); chk_row.grid(row=7, column=1, sticky="w", pady=4)
+    chk_header = ttk.Checkbutton(chk_row, variable=header_var); chk_header.pack(side="left", padx=(0, 18))
+    chk_hidden = ttk.Checkbutton(chk_row, variable=hidden_var); chk_hidden.pack(side="left", padx=(0, 18))
+    chk_follow = ttk.Checkbutton(chk_row, variable=follow_var); chk_follow.pack(side="left")
+    adv_row(tab_set, 8, "path_mode", ttk.Combobox(tab_set, textvariable=path_var,
             values=["relative", "full", "flat"], state="readonly"))
-    adv_row(tab_set, 11, "overwrite", ttk.Combobox(tab_set, textvariable=overwrite_var,
+    adv_row(tab_set, 9, "overwrite", ttk.Combobox(tab_set, textvariable=overwrite_var,
             values=["ask", "skip", "overwrite", "rename"], state="readonly"))
-    adv_row(tab_set, 12, "include", ttk.Entry(tab_set, textvariable=include_var))
-    adv_row(tab_set, 13, "exclude", ttk.Entry(tab_set, textvariable=exclude_var))
+    adv_row(tab_set, 10, "include", ttk.Entry(tab_set, textvariable=include_var))
+    adv_row(tab_set, 11, "exclude", ttk.Entry(tab_set, textvariable=exclude_var))
     profile_var = tk.StringVar()
-    prof_row = ttk.Frame(tab_set); prof_row.grid(row=14, column=1, sticky="ew")
+    prof_lbl = ttk.Label(tab_set); prof_lbl.grid(row=12, column=0, sticky="w", padx=(0, 12), pady=4)
+    adv_labels["profile"] = prof_lbl
+    prof_row = ttk.Frame(tab_set); prof_row.grid(row=12, column=1, sticky="ew", pady=4)
     ttk.Entry(prof_row, textvariable=profile_var, width=18).pack(side="left")
-    b_save_prof = ttk.Button(prof_row, command=lambda: save_profile()); b_save_prof.pack(side="left", padx=4)
+    b_save_prof = ttk.Button(prof_row, command=lambda: save_profile()); b_save_prof.pack(side="left", padx=6)
     b_load_prof = ttk.Button(prof_row, command=lambda: load_profile()); b_load_prof.pack(side="left")
-    cmd_lbl = ttk.Label(tab_set); cmd_lbl.grid(row=15, column=0, sticky="w")
-    cmd_text = tk.Text(tab_set, height=2); cmd_text.grid(row=15, column=1, sticky="ew")
-    b_copy = ttk.Button(tab_set, command=lambda: copy_cmd()); b_copy.grid(row=16, column=1, sticky="w")
+    cmd_lbl = ttk.Label(tab_set); cmd_lbl.grid(row=13, column=0, sticky="w", padx=(0, 12), pady=4)
+    cmd_text = tk.Text(tab_set, height=2, width=40); cmd_text.grid(row=13, column=1, sticky="ew", pady=4)
+    b_copy = ttk.Button(tab_set, command=lambda: copy_cmd()); b_copy.grid(row=14, column=1, sticky="w", pady=4)
     adv_start = ttk.Button(tab_set, style="Big.TButton", command=lambda: start_job(advanced=True))
-    adv_start.grid(row=17, column=1, sticky="ew", pady=6)
+    adv_start.grid(row=15, column=0, columnspan=2, sticky="ew", pady=(8, 2))
     # 瀏覽／解壓分頁
     arch_var = tk.StringVar()
-    arch_row = ttk.Frame(tab_browse); arch_row.pack(fill="x")
-    ttk.Entry(arch_row, textvariable=arch_var).pack(side="left", fill="x", expand=True)
+    arch_row = ttk.Frame(tab_browse); arch_row.pack(fill="x", pady=(0, 6))
+    ttk.Entry(arch_row, textvariable=arch_var).pack(side="left", fill="x", expand=True, padx=(0, 6))
     ttk.Button(arch_row, text="…", command=lambda: pick_archive()).pack(side="left")
-    tree = ttk.Treeview(tab_browse, columns=("size", "comp", "ratio"), show="tree headings", height=14)
+    tree_row = ttk.Frame(tab_browse); tree_row.pack(fill="both", expand=True, pady=(4, 10))
+    tree = ttk.Treeview(tree_row, columns=("size", "comp", "ratio"), show="tree headings", height=12)
     tree.heading("#0", text="Name"); tree.heading("size", text="Size")
     tree.heading("comp", text="Compressed"); tree.heading("ratio", text="Ratio")
-    tree.pack(fill="both", expand=True, pady=6)
+    tree.pack(side="left", fill="both", expand=True)
+    tree_scroll = ttk.Scrollbar(tree_row, orient="vertical", command=tree.yview)
+    tree_scroll.pack(side="right", fill="y", padx=(6, 0))
+    tree.config(yscrollcommand=tree_scroll.set)
     browse_btns = {}
     brow = ttk.Frame(tab_browse); brow.pack(fill="x")
-    for key, fn in [("list_btn", lambda: do_list()), ("test_btn", lambda: do_test()),
+    for i, (key, fn) in enumerate([("list_btn", lambda: do_list()), ("test_btn", lambda: do_test()),
                     ("extract_btn", lambda: do_extract(False)), ("extract_sel", lambda: do_extract(True)),
                     ("convert_btn", lambda: do_convert()), ("add_to", lambda: do_add_to()),
-                    ("remove_sel", lambda: do_remove()), ("rename_sel", lambda: do_rename())]:
-        b = ttk.Button(brow, command=fn); b.pack(side="left", padx=2); browse_btns[key] = b
+                    ("remove_sel", lambda: do_remove()), ("rename_sel", lambda: do_rename())]):
+        b = ttk.Button(brow, command=fn)
+        b.grid(row=i // 4, column=i % 4, sticky="ew", padx=4, pady=4); browse_btns[key] = b
+    for c in range(4): brow.columnconfigure(c, weight=1)
     # 工具分頁
     tool_btns = {}
     for key, fn in [("checksum_btn", lambda: do_checksum()), ("verify_btn", lambda: do_verify()),
@@ -347,17 +360,17 @@ def gui():
                     ("parity_btn", lambda: do_parity()), ("parity_fix", lambda: do_parity_fix()),
                     ("bench_btn", lambda: do_bench()), ("dup_btn", lambda: do_dupes()),
                     ("diag_btn", lambda: do_diag()), ("secure_del", lambda: do_secure_delete())]:
-        b = ttk.Button(tab_tools, command=fn); b.pack(fill="x", pady=3); tool_btns[key] = b
-    tool_out = tk.Text(tab_tools, height=12); tool_out.pack(fill="both", expand=True)
-    about_text = tk.Text(tab_about, height=24); about_text.pack(fill="both", expand=True)
+        b = ttk.Button(tab_tools, command=fn); b.pack(fill="x", pady=4); tool_btns[key] = b
+    tool_out = tk.Text(tab_tools, height=8, width=40); tool_out.pack(fill="both", expand=True, pady=(8, 0))
+    about_text = tk.Text(tab_about, height=24, width=40); about_text.pack(fill="both", expand=True)
 
     # 底部進度
-    bottom = ttk.Frame(root, padding=8); bottom.pack(fill="x", side="bottom")
-    ttk.Progressbar(bottom, variable=progress_var, maximum=1).pack(fill="x")
+    bottom = ttk.Frame(root, padding=(16, 10)); bottom.pack(fill="x", side="bottom")
+    ttk.Progressbar(bottom, variable=progress_var, maximum=1).pack(fill="x", pady=(0, 4))
     brow2 = ttk.Frame(bottom); brow2.pack(fill="x")
     ttk.Label(brow2, textvariable=status).pack(side="left")
     chk_open = ttk.Checkbutton(brow2, variable=open_after); chk_open.pack(side="right")
-    cancel_btn = ttk.Button(brow2, command=lambda: cancel_event.set()); cancel_btn.pack(side="right", padx=4)
+    cancel_btn = ttk.Button(brow2, command=lambda: cancel_event.set()); cancel_btn.pack(side="right", padx=6)
 
     def persist():
         save_settings({"language": lang.get(), "mode": mode.get(), "font_size": font_size.get()})
