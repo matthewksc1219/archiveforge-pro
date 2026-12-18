@@ -1,0 +1,5 @@
+py7zr==0.22.0
+pyzipper==0.3.6
+zstandard==0.23.0
+brotli==1.1.0
+lz4==4.3.3

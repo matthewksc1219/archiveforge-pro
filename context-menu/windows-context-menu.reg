@@ -1,0 +1,14 @@
+Windows Registry Editor Version 5.00
+; 請先將 C:\\ArchiveForgePro\\archiveforge.exe 改成你嘅實際路徑
+[HKEY_CLASSES_ROOT\*\shell\ArchiveForgeCompress]
+@="用 ArchiveForge Pro 壓縮"
+[HKEY_CLASSES_ROOT\*\shell\ArchiveForgeCompress\command]
+@="\"C:\\ArchiveForgePro\\archiveforge.exe\" compress \"%1\" -o \"%1.zip\""
+[HKEY_CLASSES_ROOT\Directory\shell\ArchiveForgeCompress]
+@="用 ArchiveForge Pro 壓縮"
+[HKEY_CLASSES_ROOT\Directory\shell\ArchiveForgeCompress\command]
+@="\"C:\\ArchiveForgePro\\archiveforge.exe\" compress \"%1\" -o \"%1.zip\""
+[HKEY_CLASSES_ROOT\*\shell\ArchiveForgeExtract]
+@="用 ArchiveForge Pro 解壓（智能）"
+[HKEY_CLASSES_ROOT\*\shell\ArchiveForgeExtract\command]
+@="\"C:\\ArchiveForgePro\\archiveforge.exe\" extract \"%1\" -d \"%~dp1\" --smart"

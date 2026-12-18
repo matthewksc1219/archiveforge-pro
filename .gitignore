@@ -1,0 +1,6 @@
+.venv/
+.venv-test/
+__pycache__/
+dist/
+build/
+*.part

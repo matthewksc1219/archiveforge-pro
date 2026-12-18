@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=ArchiveForge Pro
+Comment=壓縮／解壓檔案
+Exec=/usr/local/bin/archiveforge %F
+Icon=archiveforge
+Categories=Utility;Archiving;
+MimeType=application/zip;application/x-7z-compressed;application/x-tar;application/gzip;application/x-bzip2;application/x-xz;application/zstd;
+Terminal=false
