@@ -1,0 +1,107 @@
+name: ArchiveForge Pro 自動化
+# push main → 自動測試；打 v* tag → 四平台打包＋自動 Release；workflow_dispatch 手動備用
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: 自動測試
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 安裝依賴
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: 一鍵自動化流水線（測試→zip→校驗→manifest→合併報告）
+        run: python scripts/automate.py --no-install
+      - name: CLI smoke test
+        run: |
+          python archiveforge.py engines
+          python archiveforge.py benchmark
+      - uses: actions/upload-artifact@v4
+        with:
+          name: automation-report
+          path: |
+            dist/AUTOMATION-REPORT.md
+            dist/upload-manifest.json
+            dist/*.zip
+            dist/*.sha256
+
+  build:
+    name: 打包 ${{ matrix.artifact }}
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: ArchiveForgePro-windows
+          - os: macos-14
+            artifact: ArchiveForgePro-macos-arm64
+          - os: macos-15-intel
+            artifact: ArchiveForgePro-macos-intel
+          - os: ubuntu-latest
+            artifact: ArchiveForgePro-linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 安裝依賴＋PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt "pyinstaller==6.11.1"
+      - name: 全部自動測試
+        run: python test_archiveforge.py
+      - name: PyInstaller 打包
+        run: pyinstaller archiveforge.spec
+      - name: 壓縮成品＋SHA-256（Windows）
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Compress-Archive -Path dist/* -DestinationPath "${{ matrix.artifact }}.zip"
+          (Get-FileHash "${{ matrix.artifact }}.zip" -Algorithm SHA256).Hash.ToLower() + "  ${{ matrix.artifact }}.zip" | Out-File -Encoding ascii "${{ matrix.artifact }}.zip.sha256"
+      - name: 壓縮成品＋SHA-256（macOS/Linux）
+        if: runner.os != 'Windows'
+        run: |
+          cd dist && zip -r "../${{ matrix.artifact }}.zip" . && cd ..
+          shasum -a 256 "${{ matrix.artifact }}.zip" > "${{ matrix.artifact }}.zip.sha256" || sha256sum "${{ matrix.artifact }}.zip" > "${{ matrix.artifact }}.zip.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            ${{ matrix.artifact }}.zip
+            ${{ matrix.artifact }}.zip.sha256
+
+  release:
+    name: 自動建立 Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          pattern: ArchiveForgePro-*
+          merge-multiple: true
+      - name: 建立 Release 並上載成品＋SHA-256
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la release-assets
+          gh release create "${{ github.ref_name }}" release-assets/* \
+            --repo "${{ github.repository }}" \
+            --title "ArchiveForge Pro ${{ github.ref_name }}" \
+            --generate-notes
