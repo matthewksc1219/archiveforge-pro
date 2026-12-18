@@ -1,5 +1,6 @@
 name: ArchiveForge Pro 自動化
-# push main → 自動測試；打 v* tag → 四平台打包＋自動 Release；workflow_dispatch 手動備用
+
+# 全自動：push main 跑測試；打 v* tag 或手動觸發就四平台打包＋上載成品，tag 另自動建 Release 草稿（唔即時公開）
 on:
   push:
     branches: [main]
@@ -7,12 +8,20 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
 
 jobs:
   test:
-    name: 自動測試
-    runs-on: ubuntu-latest
+    name: 自動測試（${{ matrix.os }}）
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,24 +31,11 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
-      - name: 一鍵自動化流水線（測試→zip→校驗→manifest→合併報告）
-        run: python scripts/automate.py --no-install
-      - name: CLI smoke test
-        run: |
-          python archiveforge.py engines
-          python archiveforge.py benchmark
-      - uses: actions/upload-artifact@v4
-        with:
-          name: automation-report
-          path: |
-            dist/AUTOMATION-REPORT.md
-            dist/upload-manifest.json
-            dist/*.zip
-            dist/*.sha256
+      - name: 全部自動測試
+        run: python test_archiveforge.py
 
   build:
-    name: 打包 ${{ matrix.artifact }}
-    needs: test
+    name: 打包（${{ matrix.artifact }}）
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
@@ -86,22 +82,25 @@ jobs:
             ${{ matrix.artifact }}.zip.sha256
 
   release:
-    name: 自動建立 Release
+    name: 自動建立 Release 草稿
     needs: build
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: release-assets
           pattern: ArchiveForgePro-*
           merge-multiple: true
-      - name: 建立 Release 並上載成品＋SHA-256
+      - name: 建立 Release 草稿並上載成品＋SHA-256（唔即時公開）
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -la release-assets
           gh release create "${{ github.ref_name }}" release-assets/* \
+            --draft \
             --repo "${{ github.repository }}" \
             --title "ArchiveForge Pro ${{ github.ref_name }}" \
             --generate-notes
