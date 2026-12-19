@@ -205,6 +205,95 @@ def main():
                 results.append("fail")
         assert results == ["ok", "fail", "ok"]
     check("智能解壓+批量失敗跳過", smart_and_queue)
+
+    def smart_plan_modes():
+        # 單一根資料夾（同壓縮檔唔同名）：唔多包一層
+        root = td / "photos2024"; root.mkdir(); (root / "a.txt").write_text("a")
+        (root / "sub").mkdir(); (root / "sub" / "b.txt").write_text("b")
+        out = td / "backup.zip"; core.compress([str(root)], out, fmt="zip")
+        plan = core.smart_extract_plan(out, td / "p1")
+        assert plan["mode"] == "single_root" and plan["dest"].endswith("photos2024"), plan
+        r = core.extract(out, td / "p1", smart=True, overwrite_policy="overwrite")
+        assert (td / "p1" / "photos2024" / "a.txt").exists()
+        assert not (td / "p1" / "backup").exists() and not (td / "p1" / "photos2024" / "photos2024").exists()
+        assert r["smart_mode"] == "single_root"
+        # 重名根資料夾已存在且非空 → 自動 (2)，唔混埋
+        plan2 = core.smart_extract_plan(out, td / "p1")
+        assert plan2["dest"].endswith("photos2024 (2)"), plan2["dest"]
+        # 多個散檔 → 入同名資料夾防散落
+        loose = td / "loose.zip"
+        with zipfile.ZipFile(loose, "w") as z:
+            z.writestr("x.txt", "x"); z.writestr("y.txt", "y"); z.writestr("d/z.txt", "z")
+        plan3 = core.smart_extract_plan(loose, td / "p2")
+        assert plan3["mode"] == "wrap" and plan3["dest"].endswith("loose"), plan3
+        core.extract(loose, td / "p2", smart=True, overwrite_policy="overwrite")
+        assert (td / "p2" / "loose" / "x.txt").exists() and not (td / "p2" / "x.txt").exists()
+        # 單一檔案 → 直接放目的地
+        one = td / "one.zip"
+        with zipfile.ZipFile(one, "w") as z: z.writestr("only.txt", "1")
+        plan4 = core.smart_extract_plan(one, td / "p3")
+        assert plan4["mode"] == "single_file" and plan4["dest"].endswith("p3"), plan4
+        core.extract(one, td / "p3", smart=True, overwrite_policy="overwrite")
+        assert (td / "p3" / "only.txt").exists()
+    check("智能解壓計劃：單根/散檔/單檔/重名", smart_plan_modes)
+
+    def danger_warnings():
+        codes = lambda n, **kw: {w["code"] for w in core.analyze_member_name(n, **kw)}
+        assert "dangerous_ext" in codes("setup.exe")
+        assert {"dangerous_ext", "double_ext"} <= codes("報告.pdf.exe")
+        assert {"dangerous_ext", "double_ext"} <= codes("photo.jpg.scr")
+        assert "traversal" in codes("../evil.txt") and "traversal" in codes("a/../../evil.txt")
+        assert "absolute_path" in codes("/etc/passwd")
+        assert "bidi_spoof" in codes("report\u202egnp.exe")
+        assert "reserved_name" in codes("CON.txt")
+        assert codes("正常文件.pdf") == set() and codes("photo.jpg") == set()
+        # 解壓前清單標示 + 解壓結果附警告，唔自動執行/刪除
+        bad = td / "bad.zip"
+        with zipfile.ZipFile(bad, "w") as z:
+            z.writestr("報告.pdf.exe", b"MZ"); z.writestr("ok.txt", "ok")
+        rep = core.analyze_archive(bad)
+        assert {w["code"] for w in rep["warnings"]} >= {"dangerous_ext", "double_ext"}
+        items = core.list_archive(bad)
+        assert any(i["warnings"] for i in items if i["name"].endswith(".exe"))
+        r = core.extract(bad, td / "bad-ext", overwrite_policy="overwrite")
+        assert r["warnings"] and (td / "bad-ext" / "ok.txt").exists()
+        # 路徑穿越仍然硬攔截
+        evil = td / "evil.zip"
+        with zipfile.ZipFile(evil, "w") as z: z.writestr("../evil.txt", "x")
+        assert "traversal" in {w["code"] for w in core.analyze_archive(evil)["warnings"]}
+        _raises(lambda: core.extract(evil, td / "evil-ext", overwrite_policy="overwrite"))
+    check("危險檔/雙副檔名/穿越警告", danger_warnings)
+
+    def mojibake_detect():
+        # Big5 檔名被當 cp437 解碼嘅經典亂碼
+        garbled = "中文檔名.txt".encode("big5").decode("cp437")
+        m = core.detect_mojibake(garbled)
+        assert m and m["candidates"] and m["candidates"][0]["text"] == "中文檔名.txt", m
+        assert "big5" in m["candidates"][0]["encoding"]
+        garbled_gb = "简体文件.txt".encode("gb18030").decode("cp437")
+        m2 = core.detect_mojibake(garbled_gb)
+        assert m2 and any(c["text"] == "简体文件.txt" for c in m2["candidates"]), m2
+        # 正常檔名唔誤判
+        assert core.detect_mojibake("中文檔名.txt") is None
+        assert core.detect_mojibake("report.pdf") is None
+        assert core.detect_mojibake("café.txt") is None
+        # 壓縮檔層面：list/analyze 附候選預覽
+        zpath = td / "garbled.zip"
+        with zipfile.ZipFile(zpath, "w") as z: z.writestr(garbled, "hi")
+        rep = core.analyze_archive(zpath)
+        assert rep["mojibake"] and rep["mojibake"][0]["candidates"][0]["text"] == "中文檔名.txt"
+    check("亂碼檔名偵測（cp437→big5/gb18030 候選）", mojibake_detect)
+
+    def version_consistency():
+        here = Path(__file__).parent
+        assert (here / "VERSION").read_text(encoding="utf-8").strip() == core.VERSION
+        for name in ("README.md", "README_EN.md", "格式支援表.md", "archiveforge.py", "archiveforge_core.py"):
+            assert core.VERSION in (here / name).read_text(encoding="utf-8"), name
+        import archiveforge as gui_mod
+        ks = [set(v) for v in gui_mod.I18N.values()]
+        assert ks[0] == ks[1] == ks[2], (ks[0] ^ ks[1], ks[0] ^ ks[2])
+    check("VERSION 一致＋三語字串齊全", version_consistency)
+
     def cli_all():
         py, script = sys.executable, str(Path(__file__).parent / "archiveforge.py")
         def run(*args):
@@ -213,6 +302,7 @@ def main():
             return r.stdout
         run("compress", str(src), "-o", str(td / "cli.zip"))
         assert "中文" in run("list", str(td / "cli.zip"))
+        assert '"mode"' in run("inspect", str(td / "cli.zip"), "-d", str(td / "cli-plan"))
         run("test", str(td / "cli.zip"))
         run("extract", str(td / "cli.zip"), "-d", str(td / "cli-ext"))
         run("convert", str(td / "cli.zip"), "-o", str(td / "cli.7z"))

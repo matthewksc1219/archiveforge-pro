@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""壓縮鍛造坊 ArchiveForge Pro by LightSalt v1.0.1 — 圖形介面（普通／進階模式、三語）+ 指令版 CLI。
+"""壓縮鍛造坊 ArchiveForge Pro by LightSalt v1.1.0 — 圖形介面（普通／進階模式、三語）+ 指令版 CLI。
 用法：python archiveforge.py            開啟圖形介面
       python archiveforge.py compress|extract|list|test|convert|split|join|checksum ...  CLI
 密碼只存工作階段，永不寫入設定檔或日誌。
@@ -48,7 +48,26 @@ I18N = {
    "diag_btn": "匯出診斷報告", "secure_del": "安全刪除（需二次確認）",
    "drag_hint": "拖放：需 tkinterdnd2（未安裝時請用按鈕加入）",
    "no_files": "請先加入檔案或資料夾。", "need_pw": "加密分享需要輸入密碼。",
-   "rar_note": "RAR 建立屬專有格式，不支援；RAR 解壓需外部 7z/bsdtar/unrar 引擎。"},
+   "rar_note": "RAR 建立屬專有格式，不支援；RAR 解壓需外部 7z/bsdtar/unrar 引擎。",
+   "smart_extract": "智能解壓（防散落，唔多包一層）",
+   "plan_title": "解壓預覽", "plan_dest": "將會解壓到", "plan_files": "檔案數目",
+   "plan_single_root": "單一根資料夾：直接用原資料夾名，唔多包一層",
+   "plan_wrap": "多個散檔：自動入同名資料夾，防散落",
+   "plan_single_file": "單一檔案：直接放目的地",
+   "plan_empty": "壓縮檔入面冇檔案",
+   "warn_head": "⚠ 警告（只標示，唔會自動執行或刪除）",
+   "warn_dangerous_ext": "可執行／安裝檔，開啟前請確認來源",
+   "warn_double_ext": "雙副檔名偽裝（扮文件／圖片）",
+   "warn_traversal": "路徑穿越，將會被攔截",
+   "warn_absolute_path": "絕對路徑，將會被攔截",
+   "warn_bidi_spoof": "隱藏方向控制字元，可能偽裝檔名",
+   "warn_reserved_name": "Windows 保留名稱",
+   "warn_trailing_dot_space": "檔名尾有點或空格（Windows 可能出問題）",
+   "warn_link": "連結檔（解壓時預設唔建立）",
+   "warn_link_escape": "出界連結，將會被攔截",
+   "mojibake_head": "疑似亂碼檔名，修復候選預覽（唔會自動改名）",
+   "confirm_extract": "確認照以上預覽解壓？",
+},
  "zh_Hans": {"app_name": APP_NAMES["zh_Hans"], "normal": "普通模式", "advanced": "进阶模式", "step1": "1. 选择文件或文件夹", "step2": "2. 选择用途",
    "step3": "3. 一键开始", "add_files": "加入文件", "add_folder": "加入文件夹", "clear": "清除",
    "start": "开始", "cancel": "取消", "ready": "准备好", "done": "完成！", "failed": "失败",
@@ -74,7 +93,26 @@ I18N = {
    "diag_btn": "导出诊断报告", "secure_del": "安全删除（需二次确认）",
    "drag_hint": "拖放：需 tkinterdnd2（未安装时请用按钮加入）",
    "no_files": "请先加入文件或文件夹。", "need_pw": "加密分享需要输入密码。",
-   "rar_note": "RAR 建立属专有格式，不支援；RAR 解压需外部 7z/bsdtar/unrar 引擎。"},
+   "rar_note": "RAR 建立属专有格式，不支援；RAR 解压需外部 7z/bsdtar/unrar 引擎。",
+   "smart_extract": "智能解压（防散落，不多包一层）",
+   "plan_title": "解压预览", "plan_dest": "将会解压到", "plan_files": "文件数目",
+   "plan_single_root": "单一根文件夹：直接用原文件夹名，不多包一层",
+   "plan_wrap": "多个散文件：自动入同名文件夹，防散落",
+   "plan_single_file": "单一文件：直接放目的地",
+   "plan_empty": "压缩档里面没有文件",
+   "warn_head": "⚠ 警告（只标示，不会自动执行或删除）",
+   "warn_dangerous_ext": "可执行／安装档，开启前请确认来源",
+   "warn_double_ext": "双扩展名伪装（扮文件／图片）",
+   "warn_traversal": "路径穿越，将会被拦截",
+   "warn_absolute_path": "绝对路径，将会被拦截",
+   "warn_bidi_spoof": "隐藏方向控制字符，可能伪装文件名",
+   "warn_reserved_name": "Windows 保留名称",
+   "warn_trailing_dot_space": "文件名尾有点或空格（Windows 可能出问题）",
+   "warn_link": "链接档（解压时默认不建立）",
+   "warn_link_escape": "出界链接，将会被拦截",
+   "mojibake_head": "疑似乱码文件名，修复候选预览（不会自动改名）",
+   "confirm_extract": "确认按以上预览解压？",
+},
  "en": {"app_name": APP_NAMES["en"], "normal": "Normal mode", "advanced": "Advanced mode", "step1": "1. Choose files or folders", "step2": "2. Choose purpose",
    "step3": "3. One click to start", "add_files": "Add files", "add_folder": "Add folder", "clear": "Clear",
    "start": "Start", "cancel": "Cancel", "ready": "Ready", "done": "Done!", "failed": "Failed",
@@ -100,7 +138,26 @@ I18N = {
    "diag_btn": "Export diagnostics", "secure_del": "Secure delete (confirm twice)",
    "drag_hint": "Drag & drop needs tkinterdnd2 (use buttons if unavailable)",
    "no_files": "Please add files or a folder first.", "need_pw": "Encrypted share needs a password.",
-   "rar_note": "Creating RAR is proprietary and unsupported; extracting RAR needs external 7z/bsdtar/unrar."},
+   "rar_note": "Creating RAR is proprietary and unsupported; extracting RAR needs external 7z/bsdtar/unrar.",
+   "smart_extract": "Smart extract (no scatter, no extra folder)",
+   "plan_title": "Extract preview", "plan_dest": "Will extract to", "plan_files": "Files",
+   "plan_single_root": "Single root folder: kept as-is, no extra layer",
+   "plan_wrap": "Loose files: grouped into a same-name folder",
+   "plan_single_file": "Single file: placed directly in destination",
+   "plan_empty": "Archive contains no files",
+   "warn_head": "⚠ Warnings (flagged only — never auto-run or deleted)",
+   "warn_dangerous_ext": "Executable/installer — verify the source before opening",
+   "warn_double_ext": "Double-extension disguise (pretends to be a document/image)",
+   "warn_traversal": "Path traversal — will be blocked",
+   "warn_absolute_path": "Absolute path — will be blocked",
+   "warn_bidi_spoof": "Hidden direction-control character, may disguise the name",
+   "warn_reserved_name": "Windows reserved name",
+   "warn_trailing_dot_space": "Trailing dot/space in name (may break on Windows)",
+   "warn_link": "Link entry (not created on extract by default)",
+   "warn_link_escape": "Link escaping destination — will be blocked",
+   "mojibake_head": "Possible garbled filenames — repair candidates (not auto-renamed)",
+   "confirm_extract": "Extract as previewed above?",
+},
 }
 PRESETS = {  # key: (fmt, level, method, split_mb, encrypt)
     "share": ("zip", 6, "deflate", 0, False), "smallest": ("7z", 9, "lzma2", 0, False),
@@ -144,7 +201,9 @@ def cli(argv):
     e.add_argument("--password"); e.add_argument("--smart", action="store_true")
     e.add_argument("--overwrite", choices=["ask", "skip", "overwrite", "rename"], default="rename")
     e.add_argument("--allow-bomb", action="store_true")
-    li = sub.add_parser("list", help="列出內容"); li.add_argument("archive"); li.add_argument("--password")
+    li = sub.add_parser("list", help="列出內容（附危險檔／亂碼警告）"); li.add_argument("archive"); li.add_argument("--password")
+    ins = sub.add_parser("inspect", help="解壓前檢查：智能解壓預覽＋危險檔＋亂碼檔名候選（唔解壓）")
+    ins.add_argument("archive"); ins.add_argument("-d", "--dest", default="."); ins.add_argument("--password")
     t = sub.add_parser("test", help="完整性測試"); t.add_argument("archive"); t.add_argument("--password")
     cv = sub.add_parser("convert", help="格式轉換"); cv.add_argument("archive"); cv.add_argument("-o", "--output", required=True)
     cv.add_argument("-f", "--format"); cv.add_argument("--password"); cv.add_argument("--new-password")
@@ -174,7 +233,14 @@ def cli(argv):
             print(json.dumps(r, ensure_ascii=False))
         elif a.cmd == "list":
             for i in core.list_archive(a.archive, password=a.password):
-                print(f"{i['size'] if i['size'] is not None else '-':>12}  {i['compressed'] if i.get('compressed') is not None else '-':>12}  {i['name']}")
+                flags = "".join(f"  ⚠{w['code']}" for w in i.get("warnings", []))
+                if i.get("mojibake"):
+                    cand = i["mojibake"]["candidates"][0]["text"] if i["mojibake"]["candidates"] else "?"
+                    flags += f"  ⚠mojibake→{cand}"
+                print(f"{i['size'] if i['size'] is not None else '-':>12}  {i['compressed'] if i.get('compressed') is not None else '-':>12}  {i['name']}{flags}")
+        elif a.cmd == "inspect":
+            plan = core.smart_extract_plan(a.archive, a.dest, password=a.password)
+            print(json.dumps(plan, ensure_ascii=False, indent=2))
         elif a.cmd == "test":
             print(json.dumps(core.test_archive(a.archive, password=a.password), ensure_ascii=False))
         elif a.cmd == "convert":
@@ -347,13 +413,16 @@ def gui():
     ttk.Entry(arch_row, textvariable=arch_var).pack(side="left", fill="x", expand=True, padx=(0, 6))
     ttk.Button(arch_row, text="…", command=lambda: pick_archive()).pack(side="left")
     tree_row = ttk.Frame(tab_browse); tree_row.pack(fill="both", expand=True, pady=(4, 10))
-    tree = ttk.Treeview(tree_row, columns=("size", "comp", "ratio"), show="tree headings", height=12)
+    tree = ttk.Treeview(tree_row, columns=("size", "comp", "ratio", "warn"), show="tree headings", height=12)
     tree.heading("#0", text="Name"); tree.heading("size", text="Size")
     tree.heading("comp", text="Compressed"); tree.heading("ratio", text="Ratio")
+    tree.heading("warn", text="⚠"); tree.column("warn", width=110, stretch=False)
     tree.pack(side="left", fill="both", expand=True)
     tree_scroll = ttk.Scrollbar(tree_row, orient="vertical", command=tree.yview)
     tree_scroll.pack(side="right", fill="y", padx=(6, 0))
     tree.config(yscrollcommand=tree_scroll.set)
+    smart_var = tk.BooleanVar(value=True)
+    chk_smart = ttk.Checkbutton(tab_browse, variable=smart_var); chk_smart.pack(anchor="w", pady=(0, 6))
     browse_btns = {}
     brow = ttk.Frame(tab_browse); brow.pack(fill="x")
     for i, (key, fn) in enumerate([("list_btn", lambda: do_list()), ("test_btn", lambda: do_test()),
@@ -409,7 +478,7 @@ def gui():
         cmd_lbl.config(text=T("cmd_preview")); b_copy.config(text=T("copy_cmd"))
         for k, b in browse_btns.items(): b.config(text=T(k))
         for k, b in tool_btns.items(): b.config(text=T(k))
-        chk_open.config(text=T("open_folder"))
+        chk_open.config(text=T("open_folder")); chk_smart.config(text=T("smart_extract"))
         nb.tab(0, text=T("settings_tab")); nb.tab(1, text=T("browse_tab"))
         nb.tab(2, text=T("tools")); nb.tab(3, text=T("about"))
         status.set(T("ready")); update_strength(); update_cmd(); fill_about()
@@ -506,7 +575,13 @@ def gui():
                 if cancel_event.is_set(): break
         ui_q.put(("all_done", None, None))
     def start_job(advanced=False):
-        threading.Thread(target=worker, args=([current_job(advanced)],), daemon=True).start()
+        j = current_job(advanced)
+        if j["kind"] == "extract":
+            if not j["inputs"]:
+                messagebox.showerror(T("app_name"), T("no_files")); return
+            if not confirm_plan(j["inputs"][0], Path(j["inputs"][0]).parent):
+                return
+        threading.Thread(target=worker, args=([j],), daemon=True).start()
     def add_to_queue():
         jobs.append(current_job(mode.get() == "advanced")); refresh_texts()
     def run_queue():
@@ -539,6 +614,30 @@ def gui():
             else: subprocess.Popen(["xdg-open", p])
         except Exception:
             pass
+    def plan_text(plan):
+        lines = [f"{T('plan_title')}", f"{T('plan_dest')}: {plan['dest']}",
+                 T("plan_" + plan["mode"]) if ("plan_" + plan["mode"]) in I18N[lang.get()] else plan["mode"],
+                 f"{T('plan_files')}: {plan['files']}"]
+        if plan.get("warnings"):
+            lines += ["", T("warn_head")]
+            for w in plan["warnings"][:8]:
+                lines.append(f"⚠ {w['name']} — {T('warn_' + w['code'])}")
+            if len(plan["warnings"]) > 8:
+                lines.append(f"… +{len(plan['warnings']) - 8}")
+        if plan.get("mojibake"):
+            lines += ["", T("mojibake_head")]
+            for m in plan["mojibake"][:5]:
+                cand = m["candidates"][0] if m["candidates"] else None
+                lines.append(f"{m['name']} → {cand['text']} ({cand['encoding']})" if cand else m["name"])
+        lines += ["", T("confirm_extract")]
+        return "\n".join(lines)
+    def confirm_plan(archive, dest, members=None):
+        """解壓前預覽確認；回傳 True 先繼續。檢查失敗（如密碼錯）顯示錯誤並取消。"""
+        try:
+            plan = core.smart_extract_plan(archive, dest, password=password_var.get() or None, members=members)
+        except Exception as ex:
+            messagebox.showerror(T("app_name"), str(ex)); return False
+        return messagebox.askyesno(T("plan_title"), plan_text(plan))
     # 瀏覽工具
     def pick_archive():
         p = filedialog.askopenfilename()
@@ -547,9 +646,15 @@ def gui():
         try:
             items = core.list_archive(arch_var.get(), password=password_var.get() or None)
             tree.delete(*tree.get_children())
+            n_warn = 0
             for i in items:
-                tree.insert("", "end", text=i["name"], values=(i["size"], i.get("compressed"), i.get("ratio")))
-            status.set(f"{len(items)}")
+                flags = [w["code"] for w in i.get("warnings", [])]
+                if i.get("mojibake"): flags.append("mojibake")
+                n_warn += len(flags)
+                tree.insert("", "end", text=i["name"],
+                            values=(i["size"], i.get("compressed"), i.get("ratio"),
+                                    ("⚠ " + ",".join(flags)) if flags else ""))
+            status.set(f"{len(items)}" + (f"  ⚠{n_warn}" if n_warn else ""))
         except Exception as ex: messagebox.showerror(T("app_name"), str(ex))
     def do_test():
         try:
@@ -561,10 +666,22 @@ def gui():
     def do_extract(selected_only):
         dest = filedialog.askdirectory()
         if not dest: return
+        members = selected_names() if selected_only else None
+        if smart_var.get():
+            if not confirm_plan(arch_var.get(), dest, members=members): return
+        else:
+            try:
+                rep = core.analyze_archive(arch_var.get(), password=password_var.get() or None, members=members)
+            except Exception as ex:
+                messagebox.showerror(T("app_name"), str(ex)); return
+            if rep["warnings"] or rep["mojibake"]:
+                fake = {"dest": dest, "mode": "wrap", "files": rep["files"],
+                        "warnings": rep["warnings"], "mojibake": rep["mojibake"]}
+                if not messagebox.askyesno(T("plan_title"), plan_text(fake)): return
         def task():
             try:
                 r = core.extract(arch_var.get(), dest, password=password_var.get() or None,
-                                 members=selected_names() if selected_only else None,
+                                 members=members, smart=smart_var.get(),
                                  overwrite_policy=overwrite_var.get(),
                                  progress=lambda f, m: ui_q.put(("progress", f, m)), cancel=cancel_event)
                 ui_q.put(("done", r, None))

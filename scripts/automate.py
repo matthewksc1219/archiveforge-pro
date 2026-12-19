@@ -224,7 +224,7 @@ def bump_version(kind: str) -> str:
     return f"{major}.{minor}.{patch}"
 
 
-VERSION_FILES = ["archiveforge_core.py", "archiveforge.py", "README.md", "README_EN.md", "格式支援表.md"]
+VERSION_FILES = ["archiveforge_core.py", "archiveforge.py", "README.md", "README_EN.md", "格式支援表.md", "VERSION"]
 
 
 def release_check() -> list[str]:

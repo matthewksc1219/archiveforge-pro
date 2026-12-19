@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""壓縮鍛造坊 ArchiveForge Pro by LightSalt 核心引擎 v1.0.1
+"""壓縮鍛造坊 ArchiveForge Pro by LightSalt 核心引擎 v1.1.0
 跨平台壓縮／解壓核心。只用標準庫 + 知名開源套件（py7zr / pyzipper / zstandard / brotli / lz4）。
 安全底線：防路徑穿越、絕對路徑、連結出界、解壓炸彈上限、密碼不入日誌／設定。
 RAR 建立屬專有格式，明確不支援；RAR/ISO/CAB/WIM/DMG 等只經外部引擎（7z/bsdtar/unrar）開啟。
@@ -10,7 +10,7 @@ import bz2, fnmatch, gzip, hashlib, io, json, lzma, os, re, secrets, shutil, str
 import subprocess, tarfile, tempfile, time, zipfile
 from pathlib import Path, PurePosixPath
 
-VERSION = "1.0.1"
+VERSION = "1.1.0"
 
 CREATE_FORMATS = ["zip", "7z", "tar", "tar.gz", "tar.bz2", "tar.xz", "tar.zst",
                   "gz", "bz2", "xz", "lzma", "zst", "br", "lz4"]
@@ -429,9 +429,9 @@ def list_archive(path, password=None) -> list[dict]:
             with ZF(path, "r") as zf:
                 if password:
                     zf.setpassword(password.encode())
-                return [{"name": i.filename, "size": i.file_size, "compressed": i.compress_size,
+                return _enrich_items([{"name": i.filename, "size": i.file_size, "compressed": i.compress_size,
                          "is_dir": i.is_dir(), "ratio": round(i.compress_size / i.file_size, 4) if i.file_size else 0}
-                        for i in zf.infolist()]
+                        for i in zf.infolist()])
         if kind == "7z":
             import py7zr
             with py7zr.SevenZipFile(path, "r", password=password or None) as z:
@@ -440,18 +440,18 @@ def list_archive(path, password=None) -> list[dict]:
                     out.append({"name": f.filename, "size": f.uncompressed or 0,
                                 "compressed": f.compressed or 0, "is_dir": bool(f.is_directory),
                                 "ratio": round((f.compressed or 0) / f.uncompressed, 4) if f.uncompressed else 0})
-                return out
+                return _enrich_items(out)
         if kind.startswith("tar"):
             tf = _open_tar_read(path)
             with tf:
-                return [{"name": m.name, "size": m.size, "compressed": None, "is_dir": m.isdir(),
+                return _enrich_items([{"name": m.name, "size": m.size, "compressed": None, "is_dir": m.isdir(),
                          "is_link": m.issym() or m.islnk(), "linkname": m.linkname,
-                         "ratio": None} for m in tf.getmembers()]
+                         "ratio": None} for m in tf.getmembers()])
         if kind in SINGLE_FORMATS:
-            return [{"name": _single_inner_name(path), "size": None, "compressed": path.stat().st_size,
-                     "is_dir": False, "ratio": None}]
+            return _enrich_items([{"name": _single_inner_name(path), "size": None, "compressed": path.stat().st_size,
+                     "is_dir": False, "ratio": None}])
         if kind == "external":
-            return _external_list(path, password)
+            return _enrich_items(_external_list(path, password))
     except ArchiveError:
         raise
     except Exception as e:
@@ -519,6 +519,112 @@ def test_archive(path, password=None) -> dict:
         raise ArchiveError(f"測試失敗：{e}") from e
     raise ArchiveError(f"不支援測試此格式：{path.suffix}")
 
+
+# ---------- 危險檔／亂碼檔名分析（解壓前清單標示，永不自動執行） ----------
+DANGEROUS_EXTS = {".exe", ".scr", ".bat", ".cmd", ".ps1", ".psm1", ".vbs", ".vbe", ".js", ".jse",
+                  ".wsf", ".wsh", ".msi", ".msp", ".dll", ".com", ".pif", ".hta", ".cpl", ".msc",
+                  ".reg", ".inf", ".lnk", ".jar", ".application", ".gadget", ".xaml", ".xbap",
+                  ".appimage", ".deb", ".rpm", ".pkg", ".dmg", ".sh", ".bash", ".zsh", ".command",
+                  ".workflow", ".action", ".scpt", ".apk", ".ipa"}
+# 雙副檔名入面「扮無害」嘅前置副檔名（file.pdf.exe 類偽裝）
+_INNOCENT_EXTS = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".txt", ".jpg",
+                  ".jpeg", ".png", ".gif", ".mp3", ".mp4", ".mov", ".zip", ".rar", ".7z", ".html"}
+_BIDI_CHARS = {"\u202a", "\u202b", "\u202c", "\u202d", "\u202e", "\u2066", "\u2067", "\u2068", "\u2069", "\ufeff"}
+_WINDOWS_RESERVED = {"con", "prn", "aux", "nul"} | {f"com{i}" for i in range(1, 10)} | {f"lpt{i}" for i in range(1, 10)}
+
+def _warn(code, level, name):
+    return {"code": code, "level": level, "name": name}
+
+def analyze_member_name(name, is_dir=False, is_link=False, linkname=None) -> list[dict]:
+    """逐項標示危險／可疑檔名。只警告，唔執行、唔自動刪除；路徑穿越另由解壓硬攔截。"""
+    out = []
+    raw = str(name or "")
+    norm = raw.replace("\\", "/")
+    parts = [p for p in PurePosixPath(norm).parts if p not in ("", ".")]
+    if any(p == ".." for p in parts):
+        out.append(_warn("traversal", "high", raw))
+    if norm.startswith("/") or norm.startswith("//") or re.match(r"^[A-Za-z]:", raw):
+        out.append(_warn("absolute_path", "high", raw))
+    if any(c in raw for c in _BIDI_CHARS):
+        out.append(_warn("bidi_spoof", "high", raw))  # RTLO 等可偽裝副檔名顯示
+    base = parts[-1] if parts else ""
+    if base and (base != base.rstrip(" .") ):
+        out.append(_warn("trailing_dot_space", "medium", raw))
+    stem = base.split(".")[0].lower() if base else ""
+    if stem in _WINDOWS_RESERVED:
+        out.append(_warn("reserved_name", "medium", raw))
+    if not is_dir and base:
+        suffixes = ["." + x.lower() for x in base.split(".")[1:] if x]
+        if suffixes and suffixes[-1] in DANGEROUS_EXTS:
+            out.append(_warn("dangerous_ext", "high", raw))
+            if len(suffixes) >= 2 and suffixes[-2] in _INNOCENT_EXTS:
+                out.append(_warn("double_ext", "high", raw))
+    if is_link:
+        ln = str(linkname or "")
+        if ln.startswith("/") or ".." in PurePosixPath(ln.replace("\\", "/")).parts:
+            out.append(_warn("link_escape", "high", raw))
+        else:
+            out.append(_warn("link", "medium", raw))
+    return out
+
+def _cjk_count(text):
+    return sum(1 for c in text if "\u3400" <= c <= "\u9fff" or "\uf900" <= c <= "\ufaff")
+
+def detect_mojibake(name):
+    """偵測疑似亂碼檔名並俾修復候選預覽（唔自動改名）。
+    常見成因：舊 ZIP 用 Big5/GB18030 寫檔名又冇 UTF-8 標記，讀取時被當 cp437 解碼。"""
+    raw = str(name or "")
+    if not raw or all(ord(c) < 128 for c in raw):
+        return None
+    if "\ufffd" in raw:  # 原始 bytes 已遺失，只提示
+        return {"name": raw, "suspected": True, "candidates": []}
+    candidates, seen = [], set()
+    for src_enc in ("cp437", "latin-1"):
+        try:
+            raw_bytes = raw.encode(src_enc)
+        except (UnicodeEncodeError, LookupError):
+            continue
+        for dst_enc in ("big5", "gb18030", "utf-8"):
+            try:
+                text = raw_bytes.decode(dst_enc)
+            except (UnicodeDecodeError, LookupError):
+                continue
+            if text == raw or text in seen or "\ufffd" in text:
+                continue
+            cjk = _cjk_count(text)
+            weird = sum(1 for c in text if ord(c) < 32 or "\u2500" <= c <= "\u259f" or "\ue000" <= c <= "\uf8ff")
+            # 要有中文字先算修復候選，避免將正常西文檔名誤判
+            if cjk == 0 or weird:
+                continue
+            seen.add(text)
+            candidates.append({"encoding": f"{src_enc}→{dst_enc}", "text": text,
+                               "score": cjk * 2 - weird})
+    if not candidates:
+        return None
+    # 原名本身已有正常中文字且候選冇更多中文 → 唔當亂碼
+    candidates.sort(key=lambda c: -c["score"])
+    if _cjk_count(raw) and _cjk_count(candidates[0]["text"]) <= _cjk_count(raw):
+        return None
+    return {"name": raw, "suspected": True, "candidates": candidates[:3]}
+
+def _enrich_items(items):
+    for i in items:
+        i["warnings"] = analyze_member_name(i.get("name", ""), bool(i.get("is_dir")),
+                                            bool(i.get("is_link")), i.get("linkname"))
+        i["mojibake"] = detect_mojibake(i.get("name", ""))
+    return items
+
+def analyze_archive(path, password=None, members=None) -> dict:
+    """解壓前檢查：危險檔／路徑穿越／亂碼檔名清單（唔解壓、唔執行）。"""
+    items = list_archive(path, password=password)
+    if members:
+        wanted = set(members); items = [i for i in items if i["name"] in wanted]
+    warnings = [w for i in items for w in i.get("warnings", [])]
+    mojibake = [i["mojibake"] for i in items if i.get("mojibake")]
+    return {"archive": str(path), "files": sum(1 for i in items if not i.get("is_dir")),
+            "total_size": sum(i.get("size") or 0 for i in items),
+            "warnings": warnings, "mojibake": mojibake, "items": items}
+
 # ---------- 安全解壓 ----------
 def _safe_member_path(dest: Path, name: str) -> Path:
     if not name or name.startswith("/") or name.startswith("\\") or re.match(r"^[A-Za-z]:", name):
@@ -550,40 +656,98 @@ def _resolve_overwrite(target: Path, policy: str, confirm=None):
         return target
     return None
 
-def smart_dest(archive, base_dest) -> Path:
-    """智能解壓：單一頂層資料夾就直接解到 base，避免巢狀；否則建同名資料夾。"""
-    base = Path(base_dest); items = []
-    try:
-        items = list_archive(archive)
-    except Exception:
-        pass
-    tops = {PurePosixPath(i["name"].replace("\\", "/")).parts[0] for i in items if i["name"].strip("/")}
+def _archive_stem(archive) -> str:
     stem = Path(archive).name
-    for suf in (".tar.gz", ".tar.bz2", ".tar.xz", ".tar.zst", ".tgz", ".zip", ".7z", ".tar", ".rar"):
-        if stem.lower().endswith(suf):
-            stem = stem[:-len(suf)]; break
-    if len(tops) == 1 and next(iter(tops)) == stem:
-        return base
-    cand = base / stem
-    if cand.exists() and any(cand.iterdir()):
-        n = 2
-        while (base / f"{stem} ({n})").exists():
-            n += 1
-        cand = base / f"{stem} ({n})"
-    return cand
+    for suf in (".tar.gz", ".tar.bz2", ".tar.xz", ".tar.zst", ".tgz", ".tbz2", ".txz",
+                ".zip", ".7z", ".tar", ".rar", ".gz", ".bz2", ".xz", ".zst", ".br", ".lz4"):
+        if stem.lower().endswith(suf) and len(stem) > len(suf):
+            return stem[:-len(suf)]
+    return Path(stem).stem or stem or "archive"
+
+def _unique_dir(base: Path, name: str) -> Path:
+    cand = base / name
+    if not cand.exists() or (cand.is_dir() and not any(cand.iterdir())):
+        return cand
+    n = 2
+    while (base / f"{name} ({n})").exists():
+        n += 1
+    return base / f"{name} ({n})"
+
+def _strip_prefix(name: str, prefix):
+    """智能解壓去掉單一根資料夾一層；回傳相對路徑（空字串=根目錄本身）。"""
+    norm = str(name).replace("\\", "/").strip("/")
+    if not prefix:
+        return norm
+    if norm == prefix:
+        return ""
+    if norm.startswith(prefix + "/"):
+        return norm[len(prefix) + 1:]
+    return norm
+
+def smart_extract_plan(archive, base_dest, password=None, members=None) -> dict:
+    """智能解壓預覽計劃（唔真正解壓）：
+    - 單一根資料夾：直接用嗰個資料夾名落地，唔多包一層（重名自動加 (2)）；
+    - 單一檔案：直接放目的地，唔包資料夾；
+    - 多個散檔／多個頂層：自動入同名資料夾防散落。
+    同時附危險檔警告同亂碼檔名修復候選，俾用家解壓前確認。"""
+    base = Path(base_dest)
+    items = list_archive(archive, password=password)
+    if members:
+        wanted = set(members); items = [i for i in items if i["name"] in wanted]
+    file_items = [i for i in items if not i.get("is_dir")]
+    def parts_of(i):
+        return [p for p in PurePosixPath(str(i["name"]).replace("\\", "/")).parts if p not in ("", ".")]
+    tops = {parts_of(i)[0] for i in items if parts_of(i)}
+    stem = _archive_stem(archive)
+    mode, dest, strip = "wrap", _unique_dir(base, stem), None
+    if not file_items:
+        mode, dest = "empty", _unique_dir(base, stem)
+    elif len(file_items) == 1 and len(parts_of(file_items[0])) == 1 and len(tops) == 1:
+        mode, dest = "single_file", base
+    elif len(tops) == 1:
+        top = next(iter(tops))
+        # 全部檔案都喺同一根資料夾入面（至少兩層）先算單一根
+        if all(len(parts_of(i)) >= 2 for i in file_items):
+            mode, strip = "single_root", top
+            dest = _unique_dir(base, top)
+    entries = []
+    for i in items:
+        rel = _strip_prefix(i["name"], strip)
+        entries.append({"name": i["name"], "target": str(dest / rel) if rel else str(dest),
+                        "size": i.get("size"), "is_dir": bool(i.get("is_dir")),
+                        "warnings": i.get("warnings", []), "mojibake": i.get("mojibake")})
+    return {"archive": str(archive), "mode": mode, "dest": str(dest), "strip_prefix": strip,
+            "files": len(file_items), "total_size": sum(i.get("size") or 0 for i in file_items),
+            "warnings": [w for i in items for w in i.get("warnings", [])],
+            "mojibake": [i["mojibake"] for i in items if i.get("mojibake")],
+            "entries": entries}
+
+def smart_dest(archive, base_dest) -> Path:
+    """智能解壓目的地（相容舊呼叫；完整預覽用 smart_extract_plan）。"""
+    try:
+        return Path(smart_extract_plan(archive, base_dest)["dest"])
+    except Exception:
+        return _unique_dir(Path(base_dest), _archive_stem(archive))
 
 def extract(path, dest, password=None, members=None, overwrite_policy="ask", confirm=None,
             max_total_size=10 * 1024**3, max_ratio=200, allow_bomb=False, progress=None, cancel=None,
-            smart=False):
+            smart=False, strip_prefix=None):
     path, dest = Path(path), Path(dest)
+    smart_mode = None
     if smart:
-        dest = smart_dest(path, dest)
+        plan = smart_extract_plan(path, dest, password=password, members=members)
+        dest, strip_prefix, smart_mode = Path(plan["dest"]), plan["strip_prefix"], plan["mode"]
     dest.mkdir(parents=True, exist_ok=True)
     kind = archive_kind(path)
     items = list_archive(path, password=password) if kind not in SINGLE_FORMATS else \
         [{"name": _single_inner_name(path), "size": None, "compressed": path.stat().st_size, "is_dir": False}]
     wanted = set(members) if members else None
     sel = [i for i in items if wanted is None or i["name"] in wanted]
+    for i in sel:  # 單檔格式等未經 _enrich_items 嘅路徑補齊
+        i.setdefault("warnings", analyze_member_name(i.get("name", ""), bool(i.get("is_dir"))))
+        i.setdefault("mojibake", detect_mojibake(i.get("name", "")))
+    extract_warnings = [w for i in sel for w in i.get("warnings", [])]
+    extract_mojibake = [i["mojibake"] for i in sel if i.get("mojibake")]
     # 先全檢安全路徑，任何一條出界即整體攔截
     for i in sel:
         _safe_member_path(dest, i["name"])
@@ -607,7 +771,10 @@ def extract(path, dest, password=None, members=None, overwrite_policy="ask", con
                 for info in zf.infolist():
                     if wanted is not None and info.filename not in wanted: continue
                     _check_cancel(cancel)
-                    target = _safe_member_path(dest, info.filename)
+                    rel = _strip_prefix(info.filename, strip_prefix)
+                    if not rel:
+                        continue
+                    target = _safe_member_path(dest, rel)
                     if info.is_dir():
                         target.mkdir(parents=True, exist_ok=True); continue
                     # 符號連結（unix mode）
@@ -639,7 +806,10 @@ def extract(path, dest, password=None, members=None, overwrite_policy="ask", con
                 for i in sel:
                     _check_cancel(cancel)
                     src = Path(td) / i["name"]
-                    target = _safe_member_path(dest, i["name"])
+                    rel = _strip_prefix(i["name"], strip_prefix)
+                    if not rel:
+                        continue
+                    target = _safe_member_path(dest, rel)
                     if i["is_dir"] or src.is_dir():
                         target.mkdir(parents=True, exist_ok=True); continue
                     if not src.exists(): continue
@@ -658,7 +828,10 @@ def extract(path, dest, password=None, members=None, overwrite_policy="ask", con
                 for m in tf.getmembers():
                     if wanted is not None and m.name not in wanted: continue
                     _check_cancel(cancel)
-                    target = _safe_member_path(dest, m.name)
+                    rel = _strip_prefix(m.name, strip_prefix)
+                    if not rel:
+                        continue
+                    target = _safe_member_path(dest, rel)
                     if m.isdir():
                         target.mkdir(parents=True, exist_ok=True); continue
                     if m.issym() or m.islnk():
@@ -684,7 +857,7 @@ def extract(path, dest, password=None, members=None, overwrite_policy="ask", con
                 _extract_single(path, kind, real, cancel)
                 done_files = 1; written = real.stat().st_size
         elif kind == "external":
-            r = _external_extract(path, dest, password, overwrite_policy)
+            r = _external_extract(path, dest, password, overwrite_policy, strip_prefix=strip_prefix)
             done_files, written = r["files"], r["bytes"]
         else:
             raise ArchiveError(f"不支援的格式：{path.suffix}")
@@ -695,7 +868,8 @@ def extract(path, dest, password=None, members=None, overwrite_policy="ask", con
         if password or "password" in msg or "bad crc" in msg or "encrypted" in msg:
             raise ArchiveError("解壓失敗：密碼不正確，或檔案已損壞。請核對密碼再試。") from e
         raise ArchiveError(f"解壓失敗：{e}") from e
-    return {"dest": str(dest), "files": done_files, "bytes": written, "skipped": skipped}
+    return {"dest": str(dest), "files": done_files, "bytes": written, "skipped": skipped,
+            "warnings": extract_warnings, "mojibake": extract_mojibake, "smart_mode": smart_mode}
 
 def _extract_single(path, kind, real, cancel=None):
     if kind == "gz": fh = gzip.open(path, "rb")
@@ -767,7 +941,7 @@ def _external_list(path, password=None):
     return [{"name": n, "size": None, "compressed": None, "is_dir": False, "ratio": None}
             for n in r.stdout.splitlines() if n]
 
-def _external_extract(path, dest, password, overwrite_policy):
+def _external_extract(path, dest, password, overwrite_policy, strip_prefix=None):
     items = _external_list(path, password)
     for i in items:  # 先驗路徑
         _safe_member_path(dest, i["name"])
@@ -786,8 +960,10 @@ def _external_extract(path, dest, password, overwrite_policy):
         for root, dirs, fs in os.walk(td):
             for f in fs:
                 src = Path(root) / f
-                rel = src.relative_to(td)
-                target = _safe_member_path(dest, str(rel))
+                rel = _strip_prefix(src.relative_to(td).as_posix(), strip_prefix)
+                if not rel:
+                    continue
+                target = _safe_member_path(dest, rel)
                 real = _resolve_overwrite(target, overwrite_policy)
                 if real is None: continue
                 real.parent.mkdir(parents=True, exist_ok=True)

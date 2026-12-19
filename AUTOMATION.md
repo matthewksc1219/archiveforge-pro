@@ -32,7 +32,7 @@ python3 scripts/automate.py release --check                  # 打 tag 前檢查
 腳本**唔會**真打 tag、唔會發布。確認檢查清單後打一次 tag，之後打包＋Release 全自動：
 
 ```bash
-git tag v1.0.1 && git push origin v1.0.1
+git tag v1.1.0 && git push origin v1.1.0
 ```
 
 ## 邊啲已自動、邊啲必須帳號擁有人授權一次
