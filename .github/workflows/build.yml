@@ -33,9 +33,9 @@ jobs:
         with:
           name: automation-report
           path: |
-            dist/automation-report.md
-            dist/automation-report.json
-          if-no-files-found: ignore
+            dist/AUTOMATION-REPORT.md
+            dist/upload-manifest.json
+          if-no-files-found: error
 
   build:
     name: 打包（${{ matrix.artifact }}）
