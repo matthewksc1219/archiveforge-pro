@@ -69,6 +69,8 @@ def collect_files(inputs, include=None, exclude=None, hidden=True, follow_links=
     out, seen = [], set()
     include = include or []; exclude = exclude or []
     def ok(rel_posix, name):
+        # Windows 路徑用反斜線，先正規化先好判隱藏檔同排除規則
+        rel_posix = str(rel_posix).replace("\\", "/")
         if not hidden and any(p.startswith(".") and p not in (".", "..") for p in PurePosixPath(rel_posix).parts):
             return False
         if include and not any(fnmatch.fnmatch(rel_posix, pat) or fnmatch.fnmatch(name, pat) for pat in include):
@@ -82,7 +84,8 @@ def collect_files(inputs, include=None, exclude=None, hidden=True, follow_links=
         if path_mode == "full":
             return str(src.resolve()).lstrip("/").replace(":", "")
         try:
-            return str(src.relative_to(base.parent)) if base.is_dir() or src != base else src.name
+            arc = str(src.relative_to(base.parent)) if base.is_dir() or src != base else src.name
+            return arc.replace("\\", "/")
         except Exception:
             return src.name
     for raw in inputs:
