@@ -13,7 +13,7 @@ permissions:
 jobs:
   test:
     name: 自動測試
-    runs-on: ubuntu-latest
+    runs-on: ubunt-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -49,7 +49,7 @@ jobs:
         include:
           - os: windows-latest
             artifact: ArchiveForgePro-windows
-          - os: macos-14
+          - os: macos-latest
             artifact: ArchiveForgePro-macos-arm64
           - os: macos-15-intel
             artifact: ArchiveForgePro-macos-intel
