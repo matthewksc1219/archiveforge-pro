@@ -42,3 +42,7 @@ push 到 main 自動測試；打 `v*` tag 自動四平台打包＋Release。詳�
 見 授權與私隱.md（草稿）同 第三方授權清單.md。正式發佈前請做名稱商標查核。
 
 - v1.2.0：高對比模式（Ctrl+H）、F1 快捷鍵說明、重複檔案報告（只報告唔自動刪除，CLI `dupes --summary`）。建議平台：GitHub 倉庫／Releases（只上 GitHub，唔放 Cloudflare）。
+
+## 授權
+
+MIT License 開源，冇廣告版、免費、任何人都可以用。見 [LICENSE](LICENSE)。

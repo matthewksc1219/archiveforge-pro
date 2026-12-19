@@ -10,3 +10,7 @@ Professional archive tool (WinZip/7-Zip class). Design patterns inspired by 7-Zi
 Run: `pip install -r requirements.txt && python archiveforge.py` (GUI) or with subcommands compress/extract/inspect/list/test/convert/split/join/checksum.
 
 - v1.2.0: high-contrast mode (Ctrl+H), F1 shortcut help, duplicate report (report only, CLI `dupes --summary`). Platform: GitHub repository/Releases only (no Cloudflare).
+
+## License
+
+MIT License — open source, free for anyone to use. See [LICENSE](LICENSE).
