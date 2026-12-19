@@ -15,7 +15,7 @@ def check(name, fn):
 
 def tree_hashes(root):
     root = Path(root)
-    return {str(p.relative_to(root)): core.sha256_file(p)
+    return {p.relative_to(root).as_posix(): core.sha256_file(p)
             for p in sorted(root.rglob("*")) if p.is_file()}
 
 def main():
