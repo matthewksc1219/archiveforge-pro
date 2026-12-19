@@ -12,6 +12,29 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import archiveforge_core as core
 
+# ---- 溫和新版本提示（update_check.py；失敗靜默、唔阻啟動/主要功能）----
+try:
+    import update_check as _uc
+except Exception:  # 單檔運行搵唔到模組時靜默停用提示
+    _uc = None
+def _update_state_path():
+    return Path.home() / ".archiveforge" / "update_check.json"
+def _check_update_cli(lang="zh-Hant"):
+    if _uc is None:
+        print("暫時未能檢查新版本，唔影響使用。"); return 0
+    return _uc.cli_check(core.VERSION, lang, _update_state_path())
+def _schedule_update_gui(root, lang_getter):
+    if _uc is not None:
+        try: _uc.schedule_gui_check(root, core.VERSION, lang_getter, _update_state_path())
+        except Exception: pass
+def _cli_update_notice_start():
+    try: return _uc.start_cli_notice(core.VERSION, _update_state_path()) if _uc else None
+    except Exception: return None
+def _cli_update_notice_finish(q, lang="zh-Hant"):
+    if q is not None and _uc is not None:
+        try: _uc.print_cli_notice_if_ready(q, lang)
+        except Exception: pass
+
 # 顯示名（中文主名＋英文名）；倉庫名、識別碼、設定路徑等不隨改名變更
 APP_NAMES = {
     "zh_Hant": "壓縮鍛造坊 ArchiveForge Pro by LightSalt",
@@ -286,6 +309,7 @@ def gui():
     font_size = tk.IntVar(value=int(settings.get("font_size", 12)))
     def T(k): return I18N[lang.get()].get(k, I18N["zh_Hant"].get(k, k))
     root.title(f"{T('app_name')} {core.VERSION}")
+    _schedule_update_gui(root, lambda: lang.get())
     style = ttk.Style()
     def apply_font():
         f = ("TkDefaultFont", font_size.get()); big = ("TkDefaultFont", font_size.get() + 4, "bold")
@@ -791,8 +815,16 @@ def gui():
     return 0
 
 def main():
+    if "--check-update" in sys.argv[1:]:
+        _a = sys.argv[1:]
+        _lang = next((_a[i + 1] for i, x in enumerate(_a)
+                      if x == "--lang" and i + 1 < len(_a)), "zh-Hant")
+        return _check_update_cli(_lang)
     if len(sys.argv) > 1 and sys.argv[1] not in ("--smoke-test",):
-        return cli(sys.argv[1:])
+        _q = _cli_update_notice_start()
+        _rc = cli(sys.argv[1:])
+        _cli_update_notice_finish(_q)
+        return _rc
     return gui()
 
 if __name__ == "__main__":
