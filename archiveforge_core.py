@@ -41,6 +41,8 @@ def detect_engines() -> dict:
         "py7zr": _opt("py7zr"), "pyzipper": _opt("pyzipper"), "zstandard": _opt("zstandard"),
         "brotli": _opt("brotli"), "lz4": _opt("lz4"), "tkinterdnd2": _opt("tkinterdnd2"),
         "zstd_cli": bool(shutil.which("zstd")), "7z": bool(shutil.which("7z") or shutil.which("7zz") or shutil.which("7za")),
+        # PPMd 建立只經外部 7-Zip（內置 py7zr/pyppmd 實測不穩定，已停用）；解壓既有 PPMd 不受影響
+        "ppmd_create": bool(shutil.which("7z") or shutil.which("7zz") or shutil.which("7za")),
         "bsdtar": bool(shutil.which("bsdtar")), "unrar": bool(shutil.which("unrar")),
     }
 
@@ -48,7 +50,7 @@ def format_support() -> list[dict]:
     e = detect_engines()
     rows = [
         ("ZIP", True, True, "標準庫；AES 加密需 pyzipper" + ("（可用）" if e["pyzipper"] else "（未安裝）")),
-        ("7z", e["py7zr"], e["py7zr"], "py7zr；AES-256＋標頭（檔名）加密"),
+        ("7z", e["py7zr"], e["py7zr"], "py7zr；AES-256＋標頭（檔名）加密；PPMd 建立需外部 7-Zip（內置引擎不穩定已停用），解壓 PPMd 照常"),
         ("TAR / TAR.GZ / TAR.BZ2 / TAR.XZ", True, True, "標準庫 tarfile"),
         ("TAR.ZST", e["zstandard"], e["zstandard"], "zstandard 套件"),
         ("GZ / BZ2 / XZ / LZMA（單檔）", True, True, "標準庫"),
@@ -127,12 +129,66 @@ def _zip_method(method):
     return {"store": zipfile.ZIP_STORED, "deflate": zipfile.ZIP_DEFLATED,
             "bzip2": zipfile.ZIP_BZIP2, "lzma": zipfile.ZIP_LZMA}.get((method or "deflate").lower(), zipfile.ZIP_DEFLATED)
 
+PPMD_DISABLED_MSG = ("PPMd 建立已停用內置引擎：py7zr/pyppmd 實測不穩定"
+                     "（會寫出損壞檔，甚至令程式崩潰）。"
+                     "安裝外部 7-Zip（7z/7zz）後可經外部引擎建立 PPMd；"
+                     "或改用 LZMA2（建議，壓縮率相近且穩定）。"
+                     "解壓既有 PPMd 7z 不受影響。")
+
+def _sevenzip_exe():
+    for exe in ("7z", "7zz", "7za"):
+        if shutil.which(exe):
+            return exe
+    return None
+
+def _compress_7z_ppmd_external(entries, tmp_out, level, password, header_encryption, tick, cancel):
+    """經外部 7-Zip 建立 PPMd 7z（內置 pyppmd 不穩定，永不使用）。
+    先將檔案按壓縮檔內名稱 staging 到暫存目錄，再以頂層名稱交畀 7z，
+    保持路徑結構同空資料夾。密碼經 -p 參數傳遞（同外部解壓路徑一致）。"""
+    exe = _sevenzip_exe()
+    if not exe:
+        raise ArchiveError(PPMD_DISABLED_MSG)
+    lvl = max(0, min(9, int(level if level is not None else 6)))
+    with tempfile.TemporaryDirectory(prefix="af-ppmd-") as td:
+        stage = Path(td)
+        tops = []
+        for src, arc, is_dir in entries:
+            _check_cancel(cancel)
+            target = _safe_member_path(stage, arc)
+            top = PurePosixPath(arc).parts[0]
+            if top not in tops:
+                tops.append(top)
+            if is_dir:
+                target.mkdir(parents=True, exist_ok=True)
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, target)
+                tick(src.stat().st_size)
+        if not tops:
+            raise ArchiveError("沒有檔案可壓縮。")
+        args = [exe, "a", "-t7z", "-m0=PPMd", f"-mx={lvl}", "-y"]
+        if password:
+            args.append(f"-p{password}")
+            if header_encryption:
+                args.append("-mhe=on")
+        args += [str(Path(tmp_out).resolve())] + tops
+        _check_cancel(cancel)
+        r = subprocess.run(args, cwd=stage, capture_output=True, text=True, timeout=3600)
+        if r.returncode != 0 or not Path(tmp_out).exists():
+            tail = (r.stderr or r.stdout or "").strip().splitlines()
+            raise ArchiveError("外部 7-Zip 建立 PPMd 失敗" +
+                               (f"：{tail[-1]}" if tail else "。") +
+                               "可改用 LZMA2。")
+
 def _seven_filters(method, level, dict_size):
     import py7zr
     m = (method or "lzma2").lower()
+    if m == "ppmd":
+        # 防禦：PPMd 建立永不經 py7zr（實測寫出損壞檔／segfault）
+        raise ArchiveError(PPMD_DISABLED_MSG)
     lvl = max(0, min(9, int(level if level is not None else 6)))
     fmap = {"lzma": py7zr.FILTER_LZMA, "lzma2": py7zr.FILTER_LZMA2, "bzip2": py7zr.FILTER_BZIP2,
-            "deflate": py7zr.FILTER_DEFLATE, "ppmd": py7zr.FILTER_PPMD, "zstd": py7zr.FILTER_ZSTD,
+            "deflate": py7zr.FILTER_DEFLATE, "zstd": py7zr.FILTER_ZSTD,
             "brotli": py7zr.FILTER_BROTLI, "copy": py7zr.FILTER_COPY, "store": py7zr.FILTER_COPY}
     fid = fmap.get(m, py7zr.FILTER_LZMA2)
     f = {"id": fid}
@@ -142,8 +198,6 @@ def _seven_filters(method, level, dict_size):
             f["dict_size"] = int(dict_size)
     elif m in ("bzip2", "deflate"):
         f["preset"] = lvl
-    elif m == "ppmd":
-        f["order"] = 8; f["mem"] = 24
     elif m == "zstd":
         f["level"] = max(1, min(22, lvl * 2))
     elif m == "brotli":
@@ -197,6 +251,10 @@ def compress(inputs, output, fmt=None, level=6, method=None, password=None, head
                         zf.writestr(arc.rstrip("/") + "/", "")
                     else:
                         zf.write(src, arc); tick(src.stat().st_size)
+        elif fmt == "7z" and (method or "").lower() == "ppmd":
+            # PPMd 建立只經外部 7-Zip；冇外部引擎就誠實報錯，唔靜默改編碼扮 PPMd
+            _compress_7z_ppmd_external(entries, tmp_out, level, password,
+                                       header_encryption, tick, cancel)
         elif fmt == "7z":
             try:
                 import py7zr
@@ -292,7 +350,8 @@ def compress(inputs, output, fmt=None, level=6, method=None, password=None, head
     result = {"output": str(output), "format": fmt, "files": len(files),
               "size": output.stat().st_size, "original_size": total,
               "ratio": round(output.stat().st_size / total, 4) if total else 0,
-              "solid_note": "py7zr 預設固實（solid）壓縮" if fmt == "7z" else None}
+              "solid_note": ("外部 7-Zip PPMd" if (method or "").lower() == "ppmd"
+                             else "py7zr 預設固實（solid）壓縮") if fmt == "7z" else None}
     if fmt == "7z":
         # 寫後自動驗證：py7zr 偶發寫出 CRC 損壞嘅 7z，驗證失敗自動重壓一次，
         # 唔好將損壞檔交畀用戶。第二次仍失敗就如實報錯。

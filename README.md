@@ -11,7 +11,7 @@
 - **安全**：解壓防路徑穿越（Zip Slip）、絕對路徑、連結出界、解壓炸彈上限、覆寫政策。
 
 ## 格式（詳見 格式支援表.md）
-建立：ZIP（Store/Deflate/BZIP2/LZMA＋AES）、7z（LZMA/LZMA2/BZip2/Deflate/PPMd/Zstd/Brotli＋AES-256 檔名加密）、TAR、TAR.GZ/BZ2/XZ/ZST、單檔 GZ/BZ2/XZ/LZMA/ZST/BR/LZ4。
+建立：ZIP（Store/Deflate/BZIP2/LZMA＋AES）、7z（LZMA/LZMA2/BZip2/Deflate/Zstd/Brotli＋AES-256 檔名加密；PPMd 建立需外部 7-Zip，內置引擎實測不穩定已停用，解壓既有 PPMd 照常）、TAR、TAR.GZ/BZ2/XZ/ZST、單檔 GZ/BZ2/XZ/LZMA/ZST/BR/LZ4。
 開啟／解壓：以上全部＋JAR/APK/EPUB/DOCX/XLSX/PPTX 等 ZIP 容器。
 RAR/ISO/CAB/WIM/DMG：需外部 7z／bsdtar／unrar 引擎（偵測到先啟用，冇就如實標示）。
 **RAR 建立屬專有格式，明確不支援**——請用 7z 或 ZIP 代替。

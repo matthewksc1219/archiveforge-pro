@@ -44,11 +44,33 @@ def main():
         assert got == exp, f"hash mismatch {set(got)^set(exp)}"
     for fmt, ext, kw in [("zip", "zip", {}), ("zip", "zip-lzma.zip", {"method": "lzma"}),
                          ("zip", "zip-store.zip", {"method": "store"}),
-                         ("7z", "7z", {}), ("7z", "7z-ppmd.7z", {"method": "ppmd"}),
+                         ("7z", "7z", {}),
                          ("7z", "7z-zstd.7z", {"method": "zstd"}), ("7z", "7z-brotli.7z", {"method": "brotli"}),
                          ("tar", "tar", {}), ("tar.gz", "tar.gz", {}), ("tar.bz2", "tar.bz2", {}),
                          ("tar.xz", "tar.xz", {}), ("tar.zst", "tar.zst", {})]:
         check(f"roundtrip {ext}", lambda f=fmt, e=ext, k=kw: roundtrip(f, e, **k))
+    def ppmd_policy():
+        # 回歸：內置 py7zr/pyppmd PPMd 建立實測寫出損壞檔甚至 segfault，已停用。
+        # 有外部 7z/7zz/7za → 經外部引擎 roundtrip；冇 → 誠實報錯、唔 crash、唔留半成品。
+        out = td / "7z-ppmd.7z"
+        if core._sevenzip_exe():
+            roundtrip("7z", "7z-ppmd.7z", method="ppmd")
+        else:
+            for _ in range(3):  # 重複呼叫都只報錯，唔 crash（舊引擎間歇 segfault）
+                try:
+                    core.compress([str(src)], out, fmt="7z", method="ppmd")
+                    raise AssertionError("冇外部引擎時 PPMd 建立應該誠實報錯")
+                except core.ArchiveError as e:
+                    assert "PPMd" in str(e) and "LZMA2" in str(e), str(e)
+                assert not out.exists(), "報錯後唔應留低半成品檔"
+        # 防禦層：_seven_filters 永不回傳 PPMd filter
+        try:
+            core._seven_filters("ppmd", 6, None)
+            raise AssertionError("_seven_filters 唔應容許 ppmd")
+        except core.ArchiveError:
+            pass
+        assert core.detect_engines()["ppmd_create"] == bool(core._sevenzip_exe())
+    check("PPMd 建立政策（外部引擎/誠實報錯/唔crash）", ppmd_policy)
     for fmt in ["gz", "bz2", "xz", "lzma", "zst", "br", "lz4"]:
         def single(f=fmt):
             out = td / f"big.bin.{f}"

@@ -300,7 +300,8 @@ def gui():
         parent.columnconfigure(0, minsize=300); parent.columnconfigure(1, weight=1); return widget
     adv_row(tab_set, 0, "format", ttk.Combobox(tab_set, textvariable=fmt_var, values=core.CREATE_FORMATS, state="readonly"))
     adv_row(tab_set, 1, "method", ttk.Combobox(tab_set, textvariable=method_var,
-            values=["deflate", "store", "bzip2", "lzma", "lzma2", "ppmd", "zstd", "brotli"], state="readonly"))
+            # PPMd 建立需外部 7-Zip（內置引擎不穩定已停用），GUI 唔提供以免誤選；CLI -m ppmd 有外部引擎時可用
+            values=["deflate", "store", "bzip2", "lzma", "lzma2", "zstd", "brotli"], state="readonly"))
     adv_row(tab_set, 2, "level", ttk.Spinbox(tab_set, from_=0, to=9, textvariable=level_var))
     adv_row(tab_set, 3, "split", ttk.Entry(tab_set, textvariable=split_var))
     adv_row(tab_set, 4, "dict", ttk.Entry(tab_set, textvariable=dict_var))
