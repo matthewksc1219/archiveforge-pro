@@ -1,4 +1,4 @@
-# 壓縮鍛造坊 ArchiveForge Pro by LightSalt v1.1.0
+# 壓縮鍛造坊 ArchiveForge Pro by LightSalt v1.2.0
 
 專業壓縮檔案程式（類似 WinZip／7-Zip 嘅用途，設計借鑑 7-Zip、PeaZip、Bandizip、NanaZip、Keka 嘅公開設計模式；程式碼、品牌、圖示、文案全部原創，冇抄任何產品）。
 
@@ -40,3 +40,5 @@ push 到 main 自動測試；打 `v*` tag 自動四平台打包＋Release。詳�
 
 ## 授權
 見 授權與私隱.md（草稿）同 第三方授權清單.md。正式發佈前請做名稱商標查核。
+
+- v1.2.0：高對比模式（Ctrl+H）、F1 快捷鍵說明、重複檔案報告（只報告唔自動刪除，CLI `dupes --summary`）。建議平台：GitHub 倉庫／Releases（只上 GitHub，唔放 Cloudflare）。

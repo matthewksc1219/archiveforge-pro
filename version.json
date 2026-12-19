@@ -1,10 +1,10 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "released": "2026-12-19",
   "url": "https://github.com/matthewksc1219/archiveforge-pro",
   "notes": {
-    "zh-Hant": "壓縮鍛造坊 ArchiveForge Pro v1.1.0：加入溫和新版本提示（每日最多檢查一次、可稍後提醒或跳過此版、唔強制更新、唔傳用戶資料）。",
-    "zh-Hans": "壓縮鍛造坊 ArchiveForge Pro v1.1.0：加入温和新版本提示（每日最多检查一次、可稍后提醒或跳过此版、不强制更新、不传用户资料）。",
-    "en": "壓縮鍛造坊 ArchiveForge Pro v1.1.0: gentle update notification (checks at most once a day, snooze or skip a version, never forced, no user data sent)."
+    "zh-Hant": "壓縮鍛造坊 ArchiveForge Pro v1.2.0：高對比模式、鍵盤快捷鍵說明（F1）、重複檔案報告更準確快速（只報告，唔自動刪除）。",
+    "zh-Hans": "压缩锻造坊 ArchiveForge Pro v1.2.0：高对比模式、键盘快捷键说明（F1）、重复文件报告更准确快速（只报告，不自动删除）。",
+    "en": "ArchiveForge Pro v1.2.0: high-contrast mode, keyboard shortcut help (F1), faster and more accurate duplicate report (report only, never auto-deletes)."
   }
 }

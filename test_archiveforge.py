@@ -284,6 +284,26 @@ def main():
         assert rep["mojibake"] and rep["mojibake"][0]["candidates"][0]["text"] == "中文檔名.txt"
     check("亂碼檔名偵測（cp437→big5/gb18030 候選）", mojibake_detect)
 
+
+    def dupes_v120():
+        d = td / "dupes120"; d.mkdir()
+        (d / "a.bin").write_bytes(b"X" * 5000)
+        (d / "b.bin").write_bytes(b"X" * 5000)
+        (d / "c.bin").write_bytes(b"Y" * 5000)   # 同大小唔同內容
+        (d / "unique.bin").write_bytes(b"Z" * 1234)
+        (d / "empty1").write_bytes(b""); (d / "empty2").write_bytes(b"")
+        s = core.duplicate_summary([str(d), str(d)])  # 重複輸入唔重複計
+        assert s["groups"] == 1 and s["files"] == 2 and s["wasted_bytes"] == 5000, s
+        assert s["report"][0]["count"] == 2 and not s["report"][0]["hardlinks_only"]
+        try:
+            os.link(d / "a.bin", d / "hard.bin")
+            s2 = core.duplicate_summary([str(d)])
+            g = s2["report"][0]
+            assert g["count"] == 3 and g["wasted"] == 5000, g  # 硬連結唔當可回收
+        except (OSError, AttributeError):
+            pass
+    check("重複報告 v1.2（大小分組/零檔唔列/硬連結/摘要）", dupes_v120)
+
     def version_consistency():
         here = Path(__file__).parent
         assert (here / "VERSION").read_text(encoding="utf-8").strip() == core.VERSION

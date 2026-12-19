@@ -1,4 +1,4 @@
-# ArchiveForge Pro by LightSalt v1.1.0
+# ArchiveForge Pro by LightSalt v1.2.0
 Chinese name: 壓縮鍛造坊 (ArchiveForge Pro by LightSalt).
 Professional archive tool (WinZip/7-Zip class). Design patterns inspired by 7-Zip, PeaZip, Bandizip, NanaZip and Keka; all code, branding, icons and copy are original.
 - Normal mode: big buttons, 3 steps, purpose presets (Share ZIP / Smallest 7z / Fast backup / Encrypted 7z AES-256 + filename encryption / Email auto-split / Smart extract).
@@ -8,3 +8,5 @@ Professional archive tool (WinZip/7-Zip class). Design patterns inspired by 7-Zi
 - Smart extract: single root folder kept as-is (no extra layer, auto "(2)" on clash), loose files grouped into a same-name folder, single file placed directly; preview destination and warnings before extracting.
 - Safety: Zip-Slip / absolute-path / link-escape protection, decompression-bomb limits, passwords never stored or logged; dangerous/double-extension (e.g. report.pdf.exe) and bidi-spoof names flagged in the list (never auto-run); garbled filenames (cp437 misreading Big5/GB18030) get repair-candidate previews, never auto-renamed.
 Run: `pip install -r requirements.txt && python archiveforge.py` (GUI) or with subcommands compress/extract/inspect/list/test/convert/split/join/checksum.
+
+- v1.2.0: high-contrast mode (Ctrl+H), F1 shortcut help, duplicate report (report only, CLI `dupes --summary`). Platform: GitHub repository/Releases only (no Cloudflare).

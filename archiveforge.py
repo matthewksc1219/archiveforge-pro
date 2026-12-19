@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""壓縮鍛造坊 ArchiveForge Pro by LightSalt v1.1.0 — 圖形介面（普通／進階模式、三語）+ 指令版 CLI。
+"""壓縮鍛造坊 ArchiveForge Pro by LightSalt v1.2.0 — 圖形介面（普通／進階模式、三語）+ 指令版 CLI。
 用法：python archiveforge.py            開啟圖形介面
       python archiveforge.py compress|extract|list|test|convert|split|join|checksum ...  CLI
 密碼只存工作階段，永不寫入設定檔或日誌。
@@ -89,7 +89,8 @@ I18N = {
    "warn_link": "連結檔（解壓時預設唔建立）",
    "warn_link_escape": "出界連結，將會被攔截",
    "mojibake_head": "疑似亂碼檔名，修復候選預覽（唔會自動改名）",
-   "confirm_extract": "確認照以上預覽解壓？",
+   "confirm_extract": "確認照以上預覽解壓？", "high_contrast": "高對比", "pw_none": "未輸入", "pw_label_0": "好弱", "pw_label_1": "弱", "pw_label_2": "一般", "pw_label_3": "良好", "pw_label_4": "強", "pw_label_5": "好強", "pw_tip_enter": "請輸入密碼", "pw_tip_len8": "至少 8 個字", "pw_tip_len14": "14 個字以上更安全", "pw_tip_mix": "混合大小寫、數字同符號", "pw_tip_repeat": "避免重複字元", "shortcuts": "鍵盤快捷鍵",
+   "shortcuts_body": "Ctrl+O 加入檔案\nCtrl+Shift+O 加入資料夾\nCtrl+Enter 開始\nCtrl+M 切換普通／進階模式\nCtrl+H 高對比開／關\nF1 顯示快捷鍵說明\nTab／Shift+Tab 逐個控制項移動",
 },
  "zh_Hans": {"app_name": APP_NAMES["zh_Hans"], "normal": "普通模式", "advanced": "进阶模式", "step1": "1. 选择文件或文件夹", "step2": "2. 选择用途",
    "step3": "3. 一键开始", "add_files": "加入文件", "add_folder": "加入文件夹", "clear": "清除",
@@ -134,7 +135,8 @@ I18N = {
    "warn_link": "链接档（解压时默认不建立）",
    "warn_link_escape": "出界链接，将会被拦截",
    "mojibake_head": "疑似乱码文件名，修复候选预览（不会自动改名）",
-   "confirm_extract": "确认按以上预览解压？",
+   "confirm_extract": "确认按以上预览解压？", "high_contrast": "高对比", "pw_none": "未输入", "pw_label_0": "很弱", "pw_label_1": "弱", "pw_label_2": "一般", "pw_label_3": "良好", "pw_label_4": "强", "pw_label_5": "很强", "pw_tip_enter": "请输入密码", "pw_tip_len8": "至少 8 个字", "pw_tip_len14": "14 个字以上更安全", "pw_tip_mix": "混合大小写、数字和符号", "pw_tip_repeat": "避免重复字符", "shortcuts": "键盘快捷键",
+   "shortcuts_body": "Ctrl+O 加入文件\nCtrl+Shift+O 加入文件夹\nCtrl+Enter 开始\nCtrl+M 切换普通／进阶模式\nCtrl+H 高对比开／关\nF1 显示快捷键说明\nTab／Shift+Tab 逐个控件移动",
 },
  "en": {"app_name": APP_NAMES["en"], "normal": "Normal mode", "advanced": "Advanced mode", "step1": "1. Choose files or folders", "step2": "2. Choose purpose",
    "step3": "3. One click to start", "add_files": "Add files", "add_folder": "Add folder", "clear": "Clear",
@@ -179,7 +181,8 @@ I18N = {
    "warn_link": "Link entry (not created on extract by default)",
    "warn_link_escape": "Link escaping destination — will be blocked",
    "mojibake_head": "Possible garbled filenames — repair candidates (not auto-renamed)",
-   "confirm_extract": "Extract as previewed above?",
+   "confirm_extract": "Extract as previewed above?", "high_contrast": "High contrast", "pw_none": "Not entered", "pw_label_0": "Very weak", "pw_label_1": "Weak", "pw_label_2": "Fair", "pw_label_3": "Good", "pw_label_4": "Strong", "pw_label_5": "Very strong", "pw_tip_enter": "Enter a password", "pw_tip_len8": "At least 8 characters", "pw_tip_len14": "14+ characters is safer", "pw_tip_mix": "Mix upper/lower case, digits and symbols", "pw_tip_repeat": "Avoid repeated characters", "shortcuts": "Keyboard shortcuts",
+   "shortcuts_body": "Ctrl+O Add files\nCtrl+Shift+O Add folder\nCtrl+Enter Start\nCtrl+M Toggle normal/advanced mode\nCtrl+H Toggle high contrast\nF1 Show shortcuts\nTab/Shift+Tab Move between controls",
 },
 }
 PRESETS = {  # key: (fmt, level, method, split_mb, encrypt)
@@ -239,7 +242,7 @@ def cli(argv):
     cs.add_argument("-o", "--output"); cs.add_argument("--verify", help="驗證校驗檔")
     pa = sub.add_parser("parity", help="parity 復原"); pa.add_argument("parity_file")
     b = sub.add_parser("benchmark", help="壓縮效能小測")
-    d = sub.add_parser("dupes", help="重複檔案報告"); d.add_argument("inputs", nargs="+")
+    d = sub.add_parser("dupes", help="重複檔案報告（只報告，唔自動刪除）"); d.add_argument("inputs", nargs="+"); d.add_argument("--summary", action="store_true", help="連同組數／可回收空間摘要")
     sub.add_parser("engines", help="顯示可用引擎同格式支援")
     a = p.parse_args(argv)
     try:
@@ -290,7 +293,7 @@ def cli(argv):
             for r in core.benchmark():
                 print(f"{r['method']:<18} {r['seconds']}s  ratio={r['ratio']}  {r['mb_per_s']} MB/s")
         elif a.cmd == "dupes":
-            print(json.dumps(core.duplicate_report(a.inputs), ensure_ascii=False, indent=2))
+            print(json.dumps(core.duplicate_summary(a.inputs) if a.summary else core.duplicate_report(a.inputs), ensure_ascii=False, indent=2))
         elif a.cmd == "engines":
             print(json.dumps(core.diagnostics(), ensure_ascii=False, indent=2))
     except core.ArchiveError as ex:
@@ -307,6 +310,7 @@ def gui():
     if lang.get() not in I18N: lang.set("zh_Hant")
     mode = tk.StringVar(value=settings.get("mode", "normal"))
     font_size = tk.IntVar(value=int(settings.get("font_size", 12)))
+    high_contrast = tk.BooleanVar(value=bool(settings.get("high_contrast", False)))
     def T(k): return I18N[lang.get()].get(k, I18N["zh_Hant"].get(k, k))
     root.title(f"{T('app_name')} {core.VERSION}")
     _schedule_update_gui(root, lambda: lang.get())
@@ -315,6 +319,56 @@ def gui():
         f = ("TkDefaultFont", font_size.get()); big = ("TkDefaultFont", font_size.get() + 4, "bold")
         style.configure(".", font=f); style.configure("Big.TButton", font=big, padding=(14, 7))
         style.configure("Card.TRadiobutton", font=f, padding=(14, 10))
+    _default_theme = style.theme_use()
+    _hc_applied = [False]
+    def apply_contrast():
+        if not high_contrast.get() and not _hc_applied[0]:
+            return  # 未開過高對比唔好掂預設主題
+        # 高對比：黑底白字＋黃色重點（對比遠超 4.5:1），唔只靠顏色傳意，文字標籤照舊
+        if high_contrast.get():
+            try: style.theme_use("clam")
+            except Exception: pass
+            bg, fg, acc = "#000000", "#ffffff", "#ffff00"
+            style.configure(".", background=bg, foreground=fg, fieldbackground=bg,
+                            insertcolor=acc, bordercolor=acc, lightcolor=bg, darkcolor=bg)
+            style.configure("TButton", background=bg, foreground=acc, bordercolor=acc)
+            style.map("TButton", background=[("active", "#222222")], foreground=[("active", acc)])
+            style.configure("TCheckbutton", background=bg, foreground=fg)
+            style.map("TCheckbutton", background=[("active", "#222222"), ("selected", "#222222")],
+                      foreground=[("active", acc), ("selected", acc)])
+            style.configure("TRadiobutton", background=bg, foreground=fg)
+            style.map("TRadiobutton", background=[("active", "#222222"), ("selected", "#222222")],
+                      foreground=[("active", acc), ("selected", acc)])
+            style.configure("TNotebook", background=bg, bordercolor=acc)
+            style.configure("TNotebook.Tab", background=bg, foreground=fg)
+            style.map("TNotebook.Tab", background=[("selected", "#222222")], foreground=[("selected", acc)])
+            style.configure("Treeview", background=bg, foreground=fg, fieldbackground=bg)
+            style.configure("Treeview.Heading", background="#222222", foreground=acc)
+            root.configure(background=bg); _hc_applied[0] = True
+        else:
+            try: style.theme_use(_default_theme)
+            except Exception: pass
+            style.configure(".", background="", foreground="", fieldbackground="")
+            root.configure(background=""); _hc_applied[0] = False
+        apply_font()
+        try:
+            pw_hint.configure(foreground="#ffff00" if high_contrast.get() else "#666")
+            drag_lbl.configure(foreground="#ffffff" if high_contrast.get() else "#888")
+        except Exception:
+            pass
+        def walk(w):
+            for c in w.winfo_children():
+                if isinstance(c, (tk.Listbox, tk.Text)):
+                    if high_contrast.get():
+                        c.configure(background="#000000", foreground="#ffffff",
+                                    selectbackground="#ffff00", selectforeground="#000000")
+                    else:
+                        c.configure(background="white", foreground="black",
+                                    selectbackground="#cce8ff", selectforeground="black")
+                    if isinstance(c, tk.Text):
+                        c.configure(insertbackground="#ffff00" if high_contrast.get() else "black")
+                walk(c)
+        walk(root)
     files = []          # 已揀檔案（切換模式保留）
     jobs = []           # 批量佇列
     cancel_event = threading.Event()
@@ -322,7 +376,7 @@ def gui():
 
     # 頂欄
     top = ttk.Frame(root, padding=(16, 10)); top.pack(fill="x")
-    app_lbl = ttk.Label(top, text=T("app_name"), font=("TkDefaultFont", 18, "bold"))
+    app_lbl = ttk.Label(top, text=T("app_name"), font=("TkDefaultFont", 15, "bold"))
     app_lbl.pack(side="left")
     mode_btn = ttk.Button(top, command=lambda: set_mode("advanced" if mode.get() == "normal" else "normal"))
     mode_btn.pack(side="right", padx=6)
@@ -330,6 +384,10 @@ def gui():
     lang_box.pack(side="right", padx=6); lang_box.bind("<<ComboboxSelected>>", lambda e: refresh_texts())
     ttk.Spinbox(top, from_=10, to=22, textvariable=font_size, width=4,
                 command=lambda: (apply_font(), persist())).pack(side="right", padx=6)
+    hc_btn = ttk.Checkbutton(top, variable=high_contrast, command=lambda: (apply_contrast(), persist()))
+    hc_btn.pack(side="right", padx=6)
+    sc_btn = ttk.Button(top, width=4, command=lambda: messagebox.showinfo(T("shortcuts"), T("shortcuts_body")))
+    sc_btn.pack(side="right", padx=6)
 
     preset = tk.StringVar(value="share")
     password_var = tk.StringVar()   # 只存工作階段
@@ -355,7 +413,7 @@ def gui():
     for i, key in enumerate(PRESETS):
         rb = ttk.Radiobutton(cards, value=key, variable=preset, style="Card.TRadiobutton",
                              command=lambda: sync_preset())
-        rb.grid(row=i // 3, column=i % 3, sticky="nsew", padx=8, pady=8)
+        rb.grid(row=i // 3, column=i % 3, sticky="nsew", padx=8, pady=6)
         card_btns[key] = rb
     for c in range(3): cards.columnconfigure(c, weight=1)
     pw_row = ttk.Frame(normal_frame); pw_row.pack(fill="x", pady=8)
@@ -476,7 +534,7 @@ def gui():
     cancel_btn = ttk.Button(brow2, command=lambda: cancel_event.set()); cancel_btn.pack(side="right", padx=6)
 
     def persist():
-        save_settings({"language": lang.get(), "mode": mode.get(), "font_size": font_size.get()})
+        save_settings({"language": lang.get(), "mode": mode.get(), "font_size": font_size.get(), "high_contrast": high_contrast.get()})
     def set_mode(m):
         mode.set(m)
         normal_frame.pack_forget(); adv_frame.pack_forget()
@@ -485,6 +543,7 @@ def gui():
     def refresh_texts():
         root.title(f"{T('app_name')} {core.VERSION}"); app_lbl.config(text=T("app_name"))
         mode_btn.config(text=T("advanced") if mode.get() == "normal" else T("normal"))
+        hc_btn.config(text=T("high_contrast")); sc_btn.config(text="F1")  # 頂欄唔逼，完整說明喺彈窗標題
         step1_lbl.config(text=T("step1"))
         step2_lbl.config(text=T("step2")); step3_lbl.config(text=T("step3"))
         b_add_files.config(text=T("add_files")); b_add_folder.config(text=T("add_folder"))
@@ -514,7 +573,8 @@ def gui():
         about_text.delete("1.0", "end"); about_text.insert("1.0", "\n".join(lines))
     def update_strength():
         s = core.password_strength(password_var.get())
-        strength_lbl.config(text=f"{T('strength')}: {s['label']} ({s['score']}/5) " + "；".join(s["tips"]))
+        strength_lbl.config(text=f"{T('strength')}: {T(s.get('label_code', '')) or s['label']} ({s['score']}/5) "
+                            + "；".join(T(c) for c in s.get("tip_codes", [])))
     def gen_password():
         password_var.set(core.generate_password())
         messagebox.showinfo(T("app_name"), T("password_hint") + "\n" + password_var.get())
@@ -805,8 +865,11 @@ def gui():
     root.bind("<Control-o>", lambda e: add_files())
     root.bind("<Control-Return>", lambda e: start_job(mode.get() == "advanced"))
     root.bind("<Control-m>", lambda e: set_mode("advanced" if mode.get() == "normal" else "normal"))
+    root.bind("<Control-Shift-O>", lambda e: add_folder())
+    root.bind("<Control-h>", lambda e: (high_contrast.set(not high_contrast.get()), apply_contrast(), persist()))
+    root.bind("<F1>", lambda e: messagebox.showinfo(T("shortcuts"), T("shortcuts_body")))
     root.protocol("WM_DELETE_WINDOW", lambda: (persist(), root.destroy()))
-    apply_font(); sync_preset(); set_mode(mode.get()); poll_ui()
+    apply_font(); sync_preset(); set_mode(mode.get()); apply_contrast(); poll_ui()
     if "--smoke-test" in sys.argv:
         root.update_idletasks(); root.update()
         print(f"GUI smoke OK mode={mode.get()} lang={lang.get()}")

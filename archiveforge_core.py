@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""壓縮鍛造坊 ArchiveForge Pro by LightSalt 核心引擎 v1.1.0
+"""壓縮鍛造坊 ArchiveForge Pro by LightSalt 核心引擎 v1.2.0
 跨平台壓縮／解壓核心。只用標準庫 + 知名開源套件（py7zr / pyzipper / zstandard / brotli / lz4）。
 安全底線：防路徑穿越、絕對路徑、連結出界、解壓炸彈上限、密碼不入日誌／設定。
 RAR 建立屬專有格式，明確不支援；RAR/ISO/CAB/WIM/DMG 等只經外部引擎（7z/bsdtar/unrar）開啟。
@@ -10,7 +10,7 @@ import bz2, fnmatch, gzip, hashlib, io, json, lzma, os, re, secrets, shutil, str
 import subprocess, tarfile, tempfile, time, zipfile
 from pathlib import Path, PurePosixPath
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 CREATE_FORMATS = ["zip", "7z", "tar", "tar.gz", "tar.bz2", "tar.xz", "tar.zst",
                   "gz", "bz2", "xz", "lzma", "zst", "br", "lz4"]
@@ -1091,12 +1091,44 @@ def checksum_verify(checksum_path, base_dir=None) -> list[dict]:
     return results
 
 def duplicate_report(inputs) -> list[dict]:
-    by_hash = {}
+    """重複檔報告（只報告，永不自動刪除）。
+    先按大小分組，只 hash 同大小檔案（快好多，唔使讀晒成個資料夾）；
+    零位元組檔唔列（冇可回收空間，免噪音）；同一 inode（硬連結）只計一份可回收。"""
+    by_size = {}
+    seen_paths = set()
     for src, arc, is_dir in collect_files(inputs):
         if is_dir: continue
-        by_hash.setdefault((src.stat().st_size, sha256_file(src)), []).append(str(src))
-    return [{"size": k[0], "sha256": k[1], "files": v, "wasted": k[0] * (len(v) - 1)}
-            for k, v in by_hash.items() if len(v) > 1]
+        key = str(src.resolve()) if src.exists() else str(src)
+        if key in seen_paths: continue
+        seen_paths.add(key)
+        size = src.stat().st_size
+        if size == 0: continue
+        by_size.setdefault(size, []).append(src)
+    by_hash = {}
+    for size, paths in by_size.items():
+        if len(paths) < 2: continue
+        for src in paths:
+            by_hash.setdefault((size, sha256_file(src)), []).append(src)
+    groups = []
+    for (size, digest), paths in by_hash.items():
+        if len(paths) < 2: continue
+        inodes = set()
+        for p in paths:
+            try: inodes.add((p.stat().st_dev, p.stat().st_ino))
+            except OSError: inodes.add((None, str(p)))
+        wasted = size * max(0, len(inodes) - 1)
+        groups.append({"size": size, "sha256": digest,
+                       "files": sorted(str(p) for p in paths),
+                       "count": len(paths), "wasted": wasted,
+                       "hardlinks_only": wasted == 0})
+    return sorted(groups, key=lambda g: (-g["wasted"], -g["size"]))
+
+def duplicate_summary(inputs) -> dict:
+    groups = duplicate_report(inputs)
+    return {"groups": len(groups),
+            "files": sum(g["count"] for g in groups),
+            "wasted_bytes": sum(g["wasted"] for g in groups),
+            "report": groups}
 
 def benchmark(size_mb=8) -> list[dict]:
     import zlib
@@ -1127,20 +1159,23 @@ def benchmark(size_mb=8) -> list[dict]:
     return rows
 
 def password_strength(pw: str) -> dict:
+    # label/tips 保留中文（向後相容）；label_code/tip_codes 俾 GUI 三語顯示
     if not pw:
-        return {"score": 0, "label": "未輸入", "tips": ["請輸入密碼"]}
-    score, tips = 0, []
+        return {"score": 0, "label": "未輸入", "label_code": "pw_none",
+                "tips": ["請輸入密碼"], "tip_codes": ["pw_tip_enter"]}
+    score, tips, codes = 0, [], []
     if len(pw) >= 8: score += 1
-    else: tips.append("至少 8 個字")
+    else: tips.append("至少 8 個字"); codes.append("pw_tip_len8")
     if len(pw) >= 14: score += 1
-    else: tips.append("14 個字以上更安全")
+    else: tips.append("14 個字以上更安全"); codes.append("pw_tip_len14")
     classes = sum(bool(re.search(p, pw)) for p in (r"[a-z]", r"[A-Z]", r"\d", r"[^A-Za-z0-9]"))
     score += max(0, classes - 1)
-    if classes < 3: tips.append("混合大小寫、數字同符號")
-    if re.search(r"(.)\1\1", pw): score -= 1; tips.append("避免重複字元")
+    if classes < 3: tips.append("混合大小寫、數字同符號"); codes.append("pw_tip_mix")
+    if re.search(r"(.)\1\1", pw): score -= 1; tips.append("避免重複字元"); codes.append("pw_tip_repeat")
     score = max(0, min(5, score))
     label = ["好弱", "弱", "一般", "良好", "強", "好強"][score]
-    return {"score": score, "label": label, "tips": tips}
+    return {"score": score, "label": label, "label_code": f"pw_label_{score}",
+            "tips": tips, "tip_codes": codes}
 
 def generate_password(length=18) -> str:
     alphabet = string.ascii_letters + string.digits + "!@#$%^&*-_=+"
