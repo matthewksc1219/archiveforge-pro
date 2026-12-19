@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""ArchiveForge Pro v1.0.1 — 圖形介面（普通／進階模式、三語）+ 指令版 CLI。
+"""壓縮鍛造坊 ArchiveForge Pro v1.0.1 — 圖形介面（普通／進階模式、三語）+ 指令版 CLI。
 用法：python archiveforge.py            開啟圖形介面
       python archiveforge.py compress|extract|list|test|convert|split|join|checksum ...  CLI
 密碼只存工作階段，永不寫入設定檔或日誌。
@@ -12,7 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import archiveforge_core as core
 
-APP = "ArchiveForge Pro"
+APP = "壓縮鍛造坊 ArchiveForge Pro"
 SETTINGS_PATH = Path.home() / ".archiveforge" / "settings.json"
 PROFILES_PATH = Path.home() / ".archiveforge" / "profiles.json"
 

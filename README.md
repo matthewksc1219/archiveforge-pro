@@ -1,4 +1,4 @@
-# ArchiveForge Pro v1.0.1
+# 壓縮鍛造坊 ArchiveForge Pro v1.0.1
 
 專業壓縮檔案程式（類似 WinZip／7-Zip 嘅用途，設計借鑑 7-Zip、PeaZip、Bandizip、NanaZip、Keka 嘅公開設計模式；程式碼、品牌、圖示、文案全部原創，冇抄任何產品）。
 
