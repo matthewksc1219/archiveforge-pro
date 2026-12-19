@@ -1,7 +1,13 @@
 [Desktop Entry]
 Type=Application
-Name=ArchiveForge Pro
+Name=壓縮鍛造坊 ArchiveForge Pro by LightSalt
+Name[zh_HK]=壓縮鍛造坊 ArchiveForge Pro by LightSalt
+Name[zh_TW]=壓縮鍛造坊 ArchiveForge Pro by LightSalt
+Name[zh_CN]=压缩锻造坊 ArchiveForge Pro by LightSalt
+Name[en]=ArchiveForge Pro by LightSalt
 Comment=壓縮／解壓檔案
+Comment[zh_CN]=压缩／解压文件
+Comment[en]=Compress / extract archives
 Exec=/usr/local/bin/archiveforge %F
 Icon=archiveforge
 Categories=Utility;Archiving;

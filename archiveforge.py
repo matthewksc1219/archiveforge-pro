@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""壓縮鍛造坊 ArchiveForge Pro v1.0.1 — 圖形介面（普通／進階模式、三語）+ 指令版 CLI。
+"""壓縮鍛造坊 ArchiveForge Pro by LightSalt v1.0.1 — 圖形介面（普通／進階模式、三語）+ 指令版 CLI。
 用法：python archiveforge.py            開啟圖形介面
       python archiveforge.py compress|extract|list|test|convert|split|join|checksum ...  CLI
 密碼只存工作階段，永不寫入設定檔或日誌。
@@ -12,12 +12,18 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import archiveforge_core as core
 
-APP = "壓縮鍛造坊 ArchiveForge Pro"
+# 顯示名（中文主名＋英文名）；倉庫名、識別碼、設定路徑等不隨改名變更
+APP_NAMES = {
+    "zh_Hant": "壓縮鍛造坊 ArchiveForge Pro by LightSalt",
+    "zh_Hans": "压缩锻造坊 ArchiveForge Pro by LightSalt",
+    "en": "ArchiveForge Pro by LightSalt",
+}
+APP = APP_NAMES["zh_Hant"]
 SETTINGS_PATH = Path.home() / ".archiveforge" / "settings.json"
 PROFILES_PATH = Path.home() / ".archiveforge" / "profiles.json"
 
 I18N = {
- "zh_Hant": {"normal": "普通模式", "advanced": "進階模式", "step1": "1. 揀檔案或資料夾", "step2": "2. 揀用途",
+ "zh_Hant": {"app_name": APP_NAMES["zh_Hant"], "normal": "普通模式", "advanced": "進階模式", "step1": "1. 揀檔案或資料夾", "step2": "2. 揀用途",
    "step3": "3. 一鍵開始", "add_files": "加入檔案", "add_folder": "加入資料夾", "clear": "清除",
    "start": "開始", "cancel": "取消", "ready": "準備好", "done": "完成！", "failed": "失敗",
    "share": "分享畀人\nZIP，邊度都開到", "smallest": "最細檔案\n7z 高壓縮", "fast": "快速備份\n快速度",
@@ -43,7 +49,7 @@ I18N = {
    "drag_hint": "拖放：需 tkinterdnd2（未安裝時請用按鈕加入）",
    "no_files": "請先加入檔案或資料夾。", "need_pw": "加密分享需要輸入密碼。",
    "rar_note": "RAR 建立屬專有格式，不支援；RAR 解壓需外部 7z/bsdtar/unrar 引擎。"},
- "zh_Hans": {"normal": "普通模式", "advanced": "进阶模式", "step1": "1. 选择文件或文件夹", "step2": "2. 选择用途",
+ "zh_Hans": {"app_name": APP_NAMES["zh_Hans"], "normal": "普通模式", "advanced": "进阶模式", "step1": "1. 选择文件或文件夹", "step2": "2. 选择用途",
    "step3": "3. 一键开始", "add_files": "加入文件", "add_folder": "加入文件夹", "clear": "清除",
    "start": "开始", "cancel": "取消", "ready": "准备好", "done": "完成！", "failed": "失败",
    "share": "分享给人\nZIP，哪里都能开", "smallest": "最小文件\n7z 高压缩", "fast": "快速备份\n快速度",
@@ -69,7 +75,7 @@ I18N = {
    "drag_hint": "拖放：需 tkinterdnd2（未安装时请用按钮加入）",
    "no_files": "请先加入文件或文件夹。", "need_pw": "加密分享需要输入密码。",
    "rar_note": "RAR 建立属专有格式，不支援；RAR 解压需外部 7z/bsdtar/unrar 引擎。"},
- "en": {"normal": "Normal mode", "advanced": "Advanced mode", "step1": "1. Choose files or folders", "step2": "2. Choose purpose",
+ "en": {"app_name": APP_NAMES["en"], "normal": "Normal mode", "advanced": "Advanced mode", "step1": "1. Choose files or folders", "step2": "2. Choose purpose",
    "step3": "3. One click to start", "add_files": "Add files", "add_folder": "Add folder", "clear": "Clear",
    "start": "Start", "cancel": "Cancel", "ready": "Ready", "done": "Done!", "failed": "Failed",
    "share": "Share with others\nZIP, opens anywhere", "smallest": "Smallest file\n7z high compression",
@@ -207,11 +213,13 @@ def gui():
     import tkinter as tk
     from tkinter import filedialog, messagebox, simpledialog, ttk
     settings = load_settings()
-    root = tk.Tk(); root.title(f"{APP} {core.VERSION}"); root.geometry("980x820")
+    root = tk.Tk(); root.geometry("980x820")
     lang = tk.StringVar(value=settings.get("language", "zh_Hant"))
+    if lang.get() not in I18N: lang.set("zh_Hant")
     mode = tk.StringVar(value=settings.get("mode", "normal"))
     font_size = tk.IntVar(value=int(settings.get("font_size", 12)))
     def T(k): return I18N[lang.get()].get(k, I18N["zh_Hant"].get(k, k))
+    root.title(f"{T('app_name')} {core.VERSION}")
     style = ttk.Style()
     def apply_font():
         f = ("TkDefaultFont", font_size.get()); big = ("TkDefaultFont", font_size.get() + 4, "bold")
@@ -224,7 +232,8 @@ def gui():
 
     # 頂欄
     top = ttk.Frame(root, padding=(16, 10)); top.pack(fill="x")
-    ttk.Label(top, text=APP, font=("TkDefaultFont", 18, "bold")).pack(side="left")
+    app_lbl = ttk.Label(top, text=T("app_name"), font=("TkDefaultFont", 18, "bold"))
+    app_lbl.pack(side="left")
     mode_btn = ttk.Button(top, command=lambda: set_mode("advanced" if mode.get() == "normal" else "normal"))
     mode_btn.pack(side="right", padx=6)
     lang_box = ttk.Combobox(top, values=["zh_Hant", "zh_Hans", "en"], textvariable=lang, width=9, state="readonly")
@@ -381,6 +390,7 @@ def gui():
         (normal_frame if m == "normal" else adv_frame).pack(fill="both", expand=True)
         refresh_texts(); persist()
     def refresh_texts():
+        root.title(f"{T('app_name')} {core.VERSION}"); app_lbl.config(text=T("app_name"))
         mode_btn.config(text=T("advanced") if mode.get() == "normal" else T("normal"))
         step1_lbl.config(text=T("step1"))
         step2_lbl.config(text=T("step2")); step3_lbl.config(text=T("step3"))
@@ -404,7 +414,7 @@ def gui():
         nb.tab(2, text=T("tools")); nb.tab(3, text=T("about"))
         status.set(T("ready")); update_strength(); update_cmd(); fill_about()
     def fill_about():
-        lines = [f"{APP} {core.VERSION}", "", T("rar_note"), ""]
+        lines = [f"{T('app_name')} {core.VERSION}", "", T("rar_note"), ""]
         for r in core.format_support():
             lines.append(f"{r['format']}: 建立={'✓' if r['create'] else '✗'} 解壓={'✓' if r['extract'] else '✗'} — {r['note']}")
         lines += ["", "引擎：" + json.dumps(core.detect_engines(), ensure_ascii=False)]
@@ -414,7 +424,7 @@ def gui():
         strength_lbl.config(text=f"{T('strength')}: {s['label']} ({s['score']}/5) " + "；".join(s["tips"]))
     def gen_password():
         password_var.set(core.generate_password())
-        messagebox.showinfo(APP, T("password_hint") + "\n" + password_var.get())
+        messagebox.showinfo(T("app_name"), T("password_hint") + "\n" + password_var.get())
     def add_paths(paths):
         for p in paths:
             if p not in files:
@@ -516,7 +526,7 @@ def gui():
                         open_folder(target)
                 elif kind == "error":
                     status.set(T("failed") + "：" + str(a))
-                    messagebox.showerror(APP, str(a))
+                    messagebox.showerror(T("app_name"), str(a))
                 elif kind == "tool":
                     tool_out.delete("1.0", "end"); tool_out.insert("1.0", str(a))
         except queue.Empty:
@@ -540,12 +550,12 @@ def gui():
             for i in items:
                 tree.insert("", "end", text=i["name"], values=(i["size"], i.get("compressed"), i.get("ratio")))
             status.set(f"{len(items)}")
-        except Exception as ex: messagebox.showerror(APP, str(ex))
+        except Exception as ex: messagebox.showerror(T("app_name"), str(ex))
     def do_test():
         try:
             r = core.test_archive(arch_var.get(), password=password_var.get() or None)
-            messagebox.showinfo(APP, T("done") + " " + json.dumps(r, ensure_ascii=False))
-        except Exception as ex: messagebox.showerror(APP, str(ex))
+            messagebox.showinfo(T("app_name"), T("done") + " " + json.dumps(r, ensure_ascii=False))
+        except Exception as ex: messagebox.showerror(T("app_name"), str(ex))
     def selected_names():
         return [tree.item(i, "text") for i in tree.selection()]
     def do_extract(selected_only):
@@ -575,19 +585,19 @@ def gui():
         if not add: return
         try:
             core.modify_archive(arch_var.get(), add=add, password=password_var.get() or None); do_list()
-        except Exception as ex: messagebox.showerror(APP, str(ex))
+        except Exception as ex: messagebox.showerror(T("app_name"), str(ex))
     def do_remove():
         try:
             core.modify_archive(arch_var.get(), remove=selected_names(), password=password_var.get() or None); do_list()
-        except Exception as ex: messagebox.showerror(APP, str(ex))
+        except Exception as ex: messagebox.showerror(T("app_name"), str(ex))
     def do_rename():
         sel = selected_names()
         if not sel: return
-        new = simpledialog.askstring(APP, sel[0])
+        new = simpledialog.askstring(T("app_name"), sel[0])
         if not new: return
         try:
             core.modify_archive(arch_var.get(), rename={sel[0]: new}, password=password_var.get() or None); do_list()
-        except Exception as ex: messagebox.showerror(APP, str(ex))
+        except Exception as ex: messagebox.showerror(T("app_name"), str(ex))
     # 工具
     def tool_async(fn):
         def task():
@@ -603,7 +613,7 @@ def gui():
     def do_split():
         p = filedialog.askopenfilename()
         if not p: return
-        mb = simpledialog.askfloat(APP, "MB", initialvalue=20)
+        mb = simpledialog.askfloat(T("app_name"), "MB", initialvalue=20)
         if mb: tool_async(lambda: "\n".join(str(x) for x in core.split_file(p, int(mb * 1024 * 1024))))
     def do_join():
         p = filedialog.askopenfilename()
@@ -628,7 +638,7 @@ def gui():
     def do_secure_delete():
         p = filedialog.askopenfilename()
         if not p: return
-        if messagebox.askyesno(APP, p) and messagebox.askyesno(APP, T("secure_del") + "?"):
+        if messagebox.askyesno(T("app_name"), p) and messagebox.askyesno(T("app_name"), T("secure_del") + "?"):
             tool_async(lambda: str(core.secure_delete(p, confirm=True)))
     def save_profile():
         name = profile_var.get().strip()
@@ -646,7 +656,7 @@ def gui():
         except Exception: profiles = {}
         j = profiles.get(profile_var.get().strip())
         if not j:
-            messagebox.showerror(APP, " / ".join(profiles) or "-"); return
+            messagebox.showerror(T("app_name"), " / ".join(profiles) or "-"); return
         fmt_var.set(j.get("fmt", "zip")); method_var.set(j.get("method", "deflate"))
         level_var.set(j.get("level", 6)); split_var.set(j.get("split_mb", 0))
         output_var.set(j.get("output", "")); update_cmd(); status.set(T("done"))

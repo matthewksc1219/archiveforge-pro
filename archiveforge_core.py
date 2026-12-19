@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""ArchiveForge Pro 核心引擎 v1.0.1
+"""壓縮鍛造坊 ArchiveForge Pro by LightSalt 核心引擎 v1.0.1
 跨平台壓縮／解壓核心。只用標準庫 + 知名開源套件（py7zr / pyzipper / zstandard / brotli / lz4）。
 安全底線：防路徑穿越、絕對路徑、連結出界、解壓炸彈上限、密碼不入日誌／設定。
 RAR 建立屬專有格式，明確不支援；RAR/ISO/CAB/WIM/DMG 等只經外部引擎（7z/bsdtar/unrar）開啟。
@@ -211,7 +211,7 @@ def compress(inputs, output, fmt=None, level=6, method=None, password=None, head
     output = Path(output)
     fmt = (fmt or _fmt_from_name(output.name) or "zip").lower()
     if fmt == "rar":
-        raise ArchiveError("RAR 建立屬專有格式，ArchiveForge Pro 不支援建立 RAR；請改用 7z 或 ZIP。")
+        raise ArchiveError("RAR 建立屬專有格式，壓縮鍛造坊 ArchiveForge Pro by LightSalt 不支援建立 RAR；請改用 7z 或 ZIP。")
     if fmt not in CREATE_FORMATS:
         raise ArchiveError(f"不支援建立格式：{fmt}")
     if password and fmt not in ("zip", "7z"):
@@ -1032,6 +1032,6 @@ def secure_delete(path, confirm=False):
 
 def diagnostics() -> dict:
     import platform, sys
-    return {"app": "ArchiveForge Pro", "version": VERSION, "python": sys.version,
+    return {"app": "壓縮鍛造坊 ArchiveForge Pro by LightSalt", "version": VERSION, "python": sys.version,
             "platform": platform.platform(), "engines": detect_engines(),
             "formats": format_support()}

@@ -1,4 +1,5 @@
-# ArchiveForge Pro v1.0.1
+# ArchiveForge Pro by LightSalt v1.0.1
+Chinese name: 壓縮鍛造坊 (ArchiveForge Pro by LightSalt).
 Professional archive tool (WinZip/7-Zip class). Design patterns inspired by 7-Zip, PeaZip, Bandizip, NanaZip and Keka; all code, branding, icons and copy are original.
 - Normal mode: big buttons, 3 steps, purpose presets (Share ZIP / Smallest 7z / Fast backup / Encrypted 7z AES-256 + filename encryption / Email auto-split / Smart extract).
 - Advanced mode: one-click toggle, all professional settings, batch queue, profiles, CLI preview, benchmark, duplicate report, parity recovery, checksum.

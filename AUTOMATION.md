@@ -1,4 +1,4 @@
-# ArchiveForge Pro 全自動化說明
+# 壓縮鍛造坊 ArchiveForge Pro by LightSalt 全自動化說明
 
 目標：**唔使手動處理**——一個指令完成測試、打包、校驗、上載清單同合併報告；上載 GitHub 後，測試、四平台打包同 Release 全部自動。
 

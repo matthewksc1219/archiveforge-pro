@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""ArchiveForge Pro 一鍵自動化流水線。
+"""壓縮鍛造坊 ArchiveForge Pro by LightSalt 一鍵自動化流水線。
 
 一個指令完成：環境/引擎偵測 → 全部測試 → 同步交付版與倉庫版 →
 產生交付 zip＋SHA-256 校驗檔 → 上載清單 manifest → 合併報告。
@@ -186,7 +186,7 @@ def write_report(pipe: Pipeline) -> Path:
     ver = version()
     ok = pipe.failed is None
     lines = [
-        f"# ArchiveForge Pro 自動化合併報告（v{ver}）",
+        f"# 壓縮鍛造坊 ArchiveForge Pro by LightSalt 自動化合併報告（v{ver}）",
         "",
         f"產生時間：{datetime.now().astimezone().strftime('%Y-%m-%d %H:%M %Z')}",
         f"結果：{'✅ 全流程成功' if ok else '❌ 喺「' + pipe.failed + '」一步失敗，已停低，唔會扮成功'}",
@@ -273,7 +273,7 @@ def release(bump: str, dry_run: bool) -> int:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="ArchiveForge Pro 一鍵自動化流水線")
+    ap = argparse.ArgumentParser(description="壓縮鍛造坊 ArchiveForge Pro by LightSalt 一鍵自動化流水線")
     ap.add_argument("--no-install", action="store_true", help="唔自動安裝缺少嘅依賴")
     sub = ap.add_subparsers(dest="cmd")
     rel = sub.add_parser("release", help="版本與發布自動化")

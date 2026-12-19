@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""ArchiveForge Pro 自動測試：逐格式壓縮→列出→測試→解壓→SHA-256 比對 + 安全/分割/parity/CLI。"""
+"""壓縮鍛造坊 ArchiveForge Pro by LightSalt 自動測試：逐格式壓縮→列出→測試→解壓→SHA-256 比對 + 安全/分割/parity/CLI。"""
 import os, random, shutil, subprocess, sys, tempfile, threading, zipfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
