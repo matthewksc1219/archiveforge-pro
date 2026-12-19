@@ -31,7 +31,7 @@ jobs:
       - name: CLI smoke
         run: |
           python archiveforge.py engines
-          python archiveforge.py benchmark --size-mb 1
+          python archiveforge.py benchmark
       - uses: actions/upload-artifact@v4
         with:
           name: automation-report
